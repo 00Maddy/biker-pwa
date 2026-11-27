@@ -26,32 +26,35 @@ export default function IceModal({ isOpen, onClose, riders, currentUserId }) {
 
   return (
     <div className="fixed inset-0 z-[2500] bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-      <div className="bg-[#161F30] border-t sm:border border-red-500/30 rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div className="glass-panel border-t sm:border border-red-500/30 rounded-t-[32px] sm:rounded-3xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto shadow-2xl animate-drawer">
+        {/* Grab Handle */}
+        <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 sm:hidden" />
+
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2 text-dangerred">
+          <div className="flex items-center gap-2.5 text-red-500">
             <HeartPulse className="w-6 h-6 animate-pulse" />
-            <h3 className="text-xl font-black text-white">ICE EMERGENCY CARD</h3>
+            <h3 className="text-lg font-black text-white tracking-wide">ICE EMERGENCY CARD</h3>
           </div>
-          <button onClick={onClose} className="p-2 text-gray-400 active:text-white rounded-full bg-white/5">
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-white rounded-full bg-white/5">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs: My Card vs Squad Cards */}
-        <div className="flex rounded-xl bg-[#0B0F19] p-1 my-4 border border-white/10">
+        <div className="flex rounded-2xl bg-black/40 p-1 my-4 border border-white/10">
           <button
             onClick={() => setActiveTab('MY_ICE')}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-              activeTab === 'MY_ICE' ? 'bg-dangerred text-white shadow-md' : 'text-gray-400'
+            className={`flex-1 py-2.5 text-xs font-black rounded-xl transition-all ${
+              activeTab === 'MY_ICE' ? 'bg-red-600 text-white shadow-lg neon-glow-red' : 'text-gray-400 hover:text-white'
             }`}
           >
             My Medical / Bike Info
           </button>
           <button
             onClick={() => setActiveTab('SQUAD_ICE')}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-              activeTab === 'SQUAD_ICE' ? 'bg-[#1E293B] text-white' : 'text-gray-400'
+            className={`flex-1 py-2.5 text-xs font-black rounded-xl transition-all ${
+              activeTab === 'SQUAD_ICE' ? 'bg-white/15 text-white shadow-md' : 'text-gray-400 hover:text-white'
             }`}
           >
             Squad Emergency Cards
@@ -60,21 +63,21 @@ export default function IceModal({ isOpen, onClose, riders, currentUserId }) {
 
         {activeTab === 'MY_ICE' ? (
           <form onSubmit={handleSave} className="space-y-4">
-            <p className="text-xs text-gray-300">
+            <p className="text-xs text-gray-400">
               Crucial information accessible offline in case of accident, hospital triage, or traffic checkpost.
             </p>
 
             <div className="grid grid-cols-2 gap-3">
               {/* Blood Group */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Blood Group</label>
+                <label className="block text-[11px] font-black text-gray-400 uppercase mb-1">Blood Group</label>
                 <select
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value)}
-                  className="w-full bg-[#0B0F19] border border-white/20 rounded-xl px-3 py-2.5 text-white font-black text-sm focus:border-dangerred focus:outline-none"
+                  className="w-full bg-black/40 border border-white/15 rounded-2xl px-3.5 py-3 text-white font-black text-sm focus:border-red-500 focus:outline-none"
                 >
                   {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((b) => (
-                    <option key={b} value={b}>
+                    <option key={b} value={b} className="bg-slate-900 text-white">
                       {b}
                     </option>
                   ))}
@@ -83,20 +86,20 @@ export default function IceModal({ isOpen, onClose, riders, currentUserId }) {
 
               {/* Bike Details */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Bike Model & Reg</label>
+                <label className="block text-[11px] font-black text-gray-400 uppercase mb-1">Bike Model & Reg</label>
                 <input
                   type="text"
                   placeholder="e.g. Himalayan / KA-01"
                   value={bikeInfo}
                   onChange={(e) => setBikeInfo(e.target.value)}
-                  className="w-full bg-[#0B0F19] border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:border-dangerred focus:outline-none"
+                  className="w-full bg-black/40 border border-white/15 rounded-2xl px-3.5 py-3 text-xs text-white placeholder-gray-500 focus:border-red-500 focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Emergency Contact */}
-            <div className="p-3 rounded-2xl bg-[#0B0F19] border border-white/10 space-y-2">
-              <div className="text-xs font-bold text-amber-400 uppercase flex items-center gap-1.5">
+            <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2.5">
+              <div className="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5" /> Emergency Contact (Family / Doctor)
               </div>
               <input
@@ -104,34 +107,34 @@ export default function IceModal({ isOpen, onClose, riders, currentUserId }) {
                 placeholder="Contact Name (e.g. Spouse / Parent)"
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
-                className="w-full bg-[#161F30] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none"
               />
               <input
                 type="tel"
                 placeholder="Emergency Phone Number"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
-                className="w-full bg-[#161F30] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-gray-500 focus:outline-none"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder-gray-500 focus:outline-none"
               />
             </div>
 
             {/* Allergies / Medical Notes */}
             <div>
-              <label className="block text-[11px] font-bold text-gray-400 uppercase mb-1">Allergies / Medical Notes</label>
+              <label className="block text-[11px] font-black text-gray-400 uppercase mb-1">Allergies / Medical Notes</label>
               <input
                 type="text"
                 placeholder="e.g. Penicillin allergy, Diabetic, None"
                 value={allergies}
                 onChange={(e) => setAllergies(e.target.value)}
-                className="w-full bg-[#0B0F19] border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none"
+                className="w-full bg-black/40 border border-white/15 rounded-2xl px-3.5 py-3 text-xs text-white placeholder-gray-500 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-dangerred active:bg-red-700 text-white font-black text-xs uppercase tracking-wider btn-tactical shadow-lg flex items-center justify-center gap-1.5"
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 active:from-red-700 active:to-rose-700 text-white font-black text-xs uppercase tracking-wider shadow-xl neon-glow-red btn-tactical flex items-center justify-center gap-2"
             >
-              {savedSuccess ? <Check className="w-4 h-4" /> : null}
+              {savedSuccess ? <Check className="w-4 h-4 font-black" /> : null}
               <span>{savedSuccess ? 'SAVED TO PHONE' : 'SAVE ICE CARD'}</span>
             </button>
           </form>
@@ -139,12 +142,12 @@ export default function IceModal({ isOpen, onClose, riders, currentUserId }) {
           <div className="space-y-3">
             <p className="text-xs text-gray-400 mb-2">Emergency cards for riders in this trip room:</p>
             {Array.from(riders.values()).map((r) => (
-              <div key={r.id} className="p-4 rounded-2xl bg-[#0B0F19] border border-white/10 space-y-2">
+              <div key={r.id} className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-white text-sm">
                     {r.name} {r.isSelf && '(You)'}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-dangerred/20 text-dangerred text-xs font-black">
+                  <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 text-xs font-black">
                     Blood: {r.isSelf ? bloodGroup : r.ice?.bloodGroup || 'O+'}
                   </span>
                 </div>
@@ -154,7 +157,7 @@ export default function IceModal({ isOpen, onClose, riders, currentUserId }) {
                 {(r.isSelf ? contactPhone : r.ice?.contactPhone) && (
                   <a
                     href={`tel:${r.isSelf ? contactPhone : r.ice?.contactPhone}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1E293B] text-green-400 font-bold text-xs border border-green-500/30"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 font-bold text-xs border border-emerald-500/30"
                   >
                     <Phone className="w-3.5 h-3.5" /> Call ICE ({r.isSelf ? contactName : r.ice?.contactName})
                   </a>

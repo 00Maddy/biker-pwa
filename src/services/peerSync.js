@@ -1,61 +1,68 @@
 import Peer from 'peerjs';
 import { VoiceIntercomService } from './voiceIntercom';
 
-// WebRTC PeerJS Mesh Synchronizer with Group Voice Intercom for the 3 Bikers
+// Deterministic Role-Based WebRTC Mesh for 3 Bikers
+const ALL_ROLES = ['leader', 'mid', 'sweep'];
+
 export class PeerSyncService {
   constructor() {
     this.peer = null;
     this.connections = new Map(); // peerId -> DataConnection
     this.voiceIntercom = null;
-    this.onRiderUpdate = null; // callback(ridersMap)
-    this.onSignalReceived = null; // callback(signalData)
-    this.onSpeakingChange = null; // callback(speakingMap)
-    this.onStatusChange = null; // callback(status)
+    this.onRiderUpdate = null;
+    this.onSignalReceived = null;
+    this.onSpeakingChange = null;
+    this.onRouteUpdate = null;
+    this.onStatusChange = null;
     this.currentRoom = null;
     this.myPeerId = null;
+    this.myRole = null;
     this.myInfo = null;
-    this.riders = new Map(); // id -> riderData
+    this.riders = new Map();
+    this.heartbeatTimer = null;
+    this.scanTimer = null;
+    this.lastLocation = null;
   }
 
-  // Connect and join a Room
   init(roomCode, myInfo, callbacks) {
-    this.onRouteUpdate = callbacks.onRouteUpdate;
     this.currentRoom = roomCode.trim().toUpperCase();
     this.myInfo = myInfo;
+    this.myRole = (myInfo.role || 'Leader').toLowerCase();
     this.onRiderUpdate = callbacks.onRiderUpdate;
     this.onSignalReceived = callbacks.onSignalReceived;
     this.onSpeakingChange = callbacks.onSpeakingChange;
+    this.onRouteUpdate = callbacks.onRouteUpdate;
     this.onStatusChange = callbacks.onStatusChange;
 
     const sanitizedRoom = this.currentRoom.replace(/[^A-Z0-9_-]/gi, '');
-    const sanitizedName = myInfo.name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 10);
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    this.myPeerId = `moto-${sanitizedRoom}-${sanitizedName}-${randomSuffix}`;
+    // Deterministic Peer ID based on Room and Formation Role
+    this.myPeerId = `moto-${sanitizedRoom}-${this.myRole}`;
 
     this.onStatusChange?.('CONNECTING');
 
-    // Create Peer
+    // Multi-STUN configuration for resilient mobile 4G/5G connections
     this.peer = new Peer(this.myPeerId, {
       debug: 1,
       config: {
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' }
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun.services.mozilla.com' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
         ]
       }
     });
 
     this.peer.on('open', (id) => {
       this.myPeerId = id;
-      this.onStatusChange?.('CONNECTED');
+      this.onStatusChange?.('SEARCHING');
 
       // Initialize Voice Intercom Mesh
       this.voiceIntercom = new VoiceIntercomService(
         this.peer,
         (speakingMap) => {
           this.onSpeakingChange?.(speakingMap);
-          // Broadcast our speaking status to other riders
           const amSpeaking = speakingMap.get(this.myPeerId) || false;
           this.broadcastVoiceActivity(amSpeaking);
         },
@@ -71,57 +78,70 @@ export class PeerSyncService {
       });
       this.notifyRiders();
 
-      // Connect to other riders
-      this.connectToRoomMembers(sanitizedRoom);
+      // Begin continuous auto-discovery heartbeat to find the other 2 squad roles
+      this.startMeshScanner(sanitizedRoom);
     });
 
+    // Listen for incoming peer connections from squad friends
     this.peer.on('connection', (conn) => {
       this.setupConnection(conn);
     });
 
     this.peer.on('error', (err) => {
-      console.warn('Peer error:', err);
-      this.onStatusChange?.('PEER_FALLBACK');
-    });
-  }
-
-  // Broadcast to known rider peers in the room
-  connectToRoomMembers(roomCode) {
-    const storageKey = `motosquad_peers_${roomCode}`;
-    const known = JSON.parse(localStorage.getItem(storageKey) || '[]');
-
-    if (!known.includes(this.myPeerId)) {
-      known.push(this.myPeerId);
-      if (known.length > 5) known.shift();
-      localStorage.setItem(storageKey, JSON.stringify(known));
-    }
-
-    known.forEach((peerId) => {
-      if (peerId !== this.myPeerId && !this.connections.has(peerId)) {
-        const conn = this.peer.connect(peerId, { reliable: true });
-        this.setupConnection(conn);
+      // Peer ID taken error occurs if duplicate role selected
+      if (err.type === 'unavailable-id') {
+        console.warn('Role slot already occupied in this room');
+        this.onStatusChange?.('ROLE_OCCUPIED');
+      } else {
+        console.warn('Peer error notice:', err);
       }
     });
   }
 
-  connectDirect(peerId) {
-    if (!peerId || peerId === this.myPeerId || this.connections.has(peerId)) return;
-    const conn = this.peer.connect(peerId, { reliable: true });
-    this.setupConnection(conn);
+  // Continuously scans and connects to the other 2 squad roles in the same room
+  startMeshScanner(sanitizedRoom) {
+    if (this.scanTimer) clearInterval(this.scanTimer);
+
+    const tryConnectOthers = () => {
+      if (!this.peer || this.peer.destroyed) return;
+
+      ALL_ROLES.forEach((role) => {
+        if (role !== this.myRole) {
+          const targetPeerId = `moto-${sanitizedRoom}-${role}`;
+          const existingConn = this.connections.get(targetPeerId);
+
+          // If not connected yet or connection closed, attempt connection
+          if (!existingConn || !existingConn.open) {
+            try {
+              const conn = this.peer.connect(targetPeerId, { reliable: true });
+              this.setupConnection(conn);
+            } catch (e) {}
+          }
+        }
+      });
+    };
+
+    // Scan immediately, then every 3 seconds
+    tryConnectOthers();
+    this.scanTimer = setInterval(tryConnectOthers, 3000);
   }
 
   setupConnection(conn) {
     conn.on('open', () => {
       this.connections.set(conn.peer, conn);
+      this.updateConnectionStatus();
 
-      // Send our profile and position
+      // Immediately send our identity & position
       conn.send({
         type: 'HELLO',
         sender: this.myPeerId,
-        info: this.myInfo
+        info: {
+          ...this.myInfo,
+          ...this.lastLocation
+        }
       });
 
-      // Initiate voice call if voice is active
+      // Start voice audio call if voice is active
       if (this.voiceIntercom?.isActive) {
         this.voiceIntercom.callRider(conn.peer);
       }
@@ -134,18 +154,39 @@ export class PeerSyncService {
     conn.on('close', () => {
       this.connections.delete(conn.peer);
       this.voiceIntercom?.cleanupRider(conn.peer);
+      this.updateConnectionStatus();
+
       if (this.riders.has(conn.peer)) {
         const r = this.riders.get(conn.peer);
         r.isOffline = true;
         this.notifyRiders();
       }
     });
+
+    conn.on('error', (err) => {
+      // Quietly ignore connection errors while searching for peers
+    });
+  }
+
+  updateConnectionStatus() {
+    let openCount = 0;
+    this.connections.forEach((conn) => {
+      if (conn.open) openCount++;
+    });
+
+    if (openCount === 0) {
+      this.onStatusChange?.('SEARCHING');
+    } else if (openCount === 1) {
+      this.onStatusChange?.('CONNECTED_1');
+    } else {
+      this.onStatusChange?.('CONNECTED_ALL');
+    }
   }
 
   handleIncomingData(senderId, data) {
     if (!data || !data.type) return;
 
-    if (data.type === 'HELLO') {
+    if (data.type === 'HELLO' || data.type === 'LOCATION_UPDATE') {
       const existing = this.riders.get(senderId) || {};
       this.riders.set(senderId, {
         ...existing,
@@ -157,21 +198,10 @@ export class PeerSyncService {
       });
       this.notifyRiders();
 
-      // Trigger voice call connection
-      if (this.voiceIntercom?.isActive) {
+      // Connect voice if not yet calling
+      if (data.type === 'HELLO' && this.voiceIntercom?.isActive) {
         this.voiceIntercom.callRider(senderId);
       }
-    } else if (data.type === 'LOCATION_UPDATE') {
-      const existing = this.riders.get(senderId) || {};
-      this.riders.set(senderId, {
-        ...existing,
-        ...data.info,
-        id: senderId,
-        isSelf: false,
-        isOffline: false,
-        lastSeen: Date.now()
-      });
-      this.notifyRiders();
     } else if (data.type === 'SIGNAL') {
       this.onSignalReceived?.(data.signal);
     } else if (data.type === 'ROUTE_UPDATE') {
@@ -187,15 +217,14 @@ export class PeerSyncService {
       sender: this.myPeerId,
       speaking
     };
-
     this.connections.forEach((conn) => {
-      if (conn.open) {
-        conn.send(payload);
-      }
+      if (conn.open) conn.send(payload);
     });
   }
 
   broadcastLocation(location) {
+    this.lastLocation = location;
+
     if (this.myPeerId) {
       const self = this.riders.get(this.myPeerId) || { id: this.myPeerId, isSelf: true, ...this.myInfo };
       this.riders.set(this.myPeerId, {
@@ -216,9 +245,7 @@ export class PeerSyncService {
     };
 
     this.connections.forEach((conn) => {
-      if (conn.open) {
-        conn.send(payload);
-      }
+      if (conn.open) conn.send(payload);
     });
   }
 
@@ -229,9 +256,7 @@ export class PeerSyncService {
       route
     };
     this.connections.forEach((conn) => {
-      if (conn.open) {
-        conn.send(payload);
-      }
+      if (conn.open) conn.send(payload);
     });
   }
 
@@ -254,9 +279,7 @@ export class PeerSyncService {
     };
 
     this.connections.forEach((conn) => {
-      if (conn.open) {
-        conn.send(payload);
-      }
+      if (conn.open) conn.send(payload);
     });
   }
 
@@ -299,6 +322,7 @@ export class PeerSyncService {
   }
 
   destroy() {
+    if (this.scanTimer) clearInterval(this.scanTimer);
     if (this.voiceIntercom) {
       this.voiceIntercom.destroy();
       this.voiceIntercom = null;

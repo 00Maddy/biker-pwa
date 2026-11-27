@@ -61,14 +61,17 @@ export default function TripStatsModal({
 
   return (
     <div className="fixed inset-0 z-[2500] bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-      <div className="bg-[#161F30] border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div className="glass-panel border-t sm:border border-white/15 rounded-t-[32px] sm:rounded-3xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto shadow-2xl animate-drawer">
+        {/* Grab Handle */}
+        <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 sm:hidden" />
+
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <Compass className="w-6 h-6 text-tactical" />
-            <h3 className="text-xl font-black text-white">DAY RIDE & GPX ROUTE</h3>
+          <div className="flex items-center gap-2.5">
+            <Compass className="w-6 h-6 text-amber-400" />
+            <h3 className="text-lg font-black text-white tracking-wide">DAY RIDE & GPX ROUTE</h3>
           </div>
-          <button onClick={onClose} className="p-2 text-gray-400 active:text-white rounded-full bg-white/5">
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-white rounded-full bg-white/5">
             <X className="w-5 h-5" />
           </button>
         </div>

@@ -177,18 +177,21 @@ export default function MapComponent({
         distanceStr = ` • ${formatDistance(dist)}`;
       }
 
-      const speakingClass = isSpeaking ? 'ring-4 ring-[#00E676] shadow-[0_0_25px_#00E676] animate-pulse scale-110' : '';
-      const micIndicator = isSpeaking ? `<span style="color: #00E676; font-size: 13px; margin-left: 2px;">🎙️</span>` : '';
+      const speakingClass = isSpeaking ? 'ring-4 ring-emerald-400 shadow-[0_0_25px_#10B981] animate-pulse scale-110' : '';
+      const micIndicator = isSpeaking ? `<span style="color: #10B981; font-size: 13px; margin-left: 2px;">🎙️</span>` : '';
+      const roleIcon = rider.role?.toLowerCase() === 'leader' ? '👑' : rider.role?.toLowerCase() === 'sweep' ? '🛡️' : '⚡';
 
       const customHtml = `
         <div class="rider-marker">
-          <div class="rider-marker-pin ${speakingClass}" style="background-color: ${roleColor};">
-            <span style="transform: rotate(${heading}deg); display: inline-block;">▲</span>
+          <div class="rider-marker-pin ${speakingClass}" style="background: radial-gradient(circle, ${roleColor} 35%, #0B0F19 100%); border-color: ${roleColor};">
+            <div class="rider-radar-pulse" style="color: ${roleColor};"></div>
+            <span style="transform: rotate(${heading}deg); display: inline-block; font-size: 16px; filter: drop-shadow(0 0 4px #000);">▲</span>
           </div>
-          <div class="rider-badge ${isSpeaking ? 'border-[#00E676]' : ''}">
-            <span style="color: ${roleColor}; font-weight: bold;">${rider.name || 'Rider'}${micIndicator}</span>
-            <span class="text-gray-400">(${rider.role || 'Mid'})</span>
-            <span class="text-yellow-400">${speed}${distanceStr}</span>
+          <div class="rider-badge ${isSpeaking ? 'border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.5)]' : ''}">
+            <span>${roleIcon}</span>
+            <span style="color: ${roleColor}; font-weight: 800;">${rider.name || 'Rider'}${micIndicator}</span>
+            <span class="text-amber-400 font-mono">${speed}</span>
+            ${distanceStr ? `<span class="text-gray-400 text-[10px]">${distanceStr}</span>` : ''}
           </div>
         </div>
       `;
@@ -253,40 +256,42 @@ export default function MapComponent({
         {/* Recenter on Self */}
         <button
           onClick={handleCenterSelf}
-          className={`p-3.5 rounded-2xl shadow-xl backdrop-blur-md border border-white/20 transition-all btn-tactical ${
-            followMode ? 'bg-[#00E676] text-black font-bold ring-4 ring-[#00E676]/30' : 'bg-darkcard/90 text-white'
+          className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+            followMode
+              ? 'bg-emerald-400 text-black font-black shadow-[0_0_18px_rgba(16,185,129,0.5)] ring-2 ring-emerald-300'
+              : 'glass-panel text-white hover:text-emerald-400'
           }`}
           title="Center on My Bike"
         >
-          <Locate className="w-6 h-6" />
+          <Locate className="w-5 h-5" />
         </button>
 
         {/* Fit Squad & Route on Map */}
         <button
           onClick={handleFitAll}
-          className="p-3.5 rounded-2xl shadow-xl bg-darkcard/90 backdrop-blur-md border border-white/20 text-white btn-tactical active:bg-slate-700"
+          className="p-3 rounded-2xl shadow-xl glass-panel text-amber-400 hover:text-amber-300 transition-all btn-tactical"
           title="Fit Squad & Route on Map"
         >
-          <Users className="w-6 h-6 text-tactical" />
+          <Users className="w-5 h-5" />
         </button>
 
         {/* High-Definition Map Layer Selector Toggle */}
         <div className="relative">
           <button
             onClick={() => setShowLayerMenu(!showLayerMenu)}
-            className={`p-3.5 rounded-2xl shadow-xl backdrop-blur-md border transition-all btn-tactical ${
+            className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
               showLayerMenu
-                ? 'bg-tactical text-black border-tactical'
-                : 'bg-darkcard/90 border-white/20 text-white'
+                ? 'bg-amber-400 text-black shadow-[0_0_15px_rgba(245,158,11,0.5)]'
+                : 'glass-panel text-cyan-400 hover:text-cyan-300'
             }`}
             title="Switch Map Layers (Google Roads, Satellite, Terrain, Dark)"
           >
-            <Layers className="w-6 h-6 text-neonblue" />
+            <Layers className="w-5 h-5" />
           </button>
 
           {/* Layer Menu Popup */}
           {showLayerMenu && (
-            <div className="absolute top-0 right-14 bg-[#161F30]/95 backdrop-blur-xl border border-white/20 rounded-2xl p-2 w-48 shadow-2xl space-y-1.5 animate-in fade-in slide-in-from-right-2">
+            <div className="absolute top-0 right-14 glass-panel rounded-3xl p-2.5 w-52 shadow-2xl space-y-1.5 animate-in fade-in slide-in-from-right-3">
               <div className="text-[10px] font-black uppercase tracking-wider text-gray-400 px-2 py-1">
                 Map Layer
               </div>
@@ -294,14 +299,14 @@ export default function MapComponent({
                 <button
                   key={style.id}
                   onClick={() => switchMapStyle(style.id)}
-                  className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-all ${
+                  className={`w-full px-3 py-2.5 rounded-2xl text-left text-xs font-black flex items-center justify-between transition-all ${
                     selectedStyleId === style.id
-                      ? 'bg-tactical text-black shadow-md'
+                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-black shadow-md'
                       : 'text-gray-200 hover:bg-white/10'
                   }`}
                 >
-                  <span className="flex items-center gap-2">
-                    <span>{style.icon}</span>
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-base">{style.icon}</span>
                     <span>{style.name}</span>
                   </span>
                   {selectedStyleId === style.id && <Check className="w-4 h-4 font-black" />}

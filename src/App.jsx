@@ -116,6 +116,7 @@ export default function App() {
 
   const queryParams = new URLSearchParams(window.location.search);
   const initialRoomFromUrl = queryParams.get('room') || null;
+  const initialRoleFromUrl = queryParams.get('role') || null;
 
   // Handle joining squad
   const handleJoinSquad = (profile) => {
@@ -397,7 +398,13 @@ export default function App() {
   };
 
   if (!userProfile) {
-    return <JoinModal initialRoom={initialRoomFromUrl} onJoin={handleJoinSquad} />;
+    return (
+      <JoinModal
+        initialRoom={initialRoomFromUrl}
+        initialRole={initialRoleFromUrl}
+        onJoin={handleJoinSquad}
+      />
+    );
   }
 
   return (

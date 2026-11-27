@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, Users, Shield, Navigation2, Battery, HeartPulse } from 'lucide-react';
+import { X, Copy, Check, Users, Shield, Battery, HeartPulse, Share2, Info } from 'lucide-react';
 import { calculateDistanceMeters, formatDistance } from '../utils/geo';
 
 export default function RosterModal({
@@ -8,62 +8,85 @@ export default function RosterModal({
   riders,
   myLocation,
   roomCode,
-  onConnectDirect,
   onOpenIce
 }) {
-  const [copied, setCopied] = useState(false);
-  const [friendPeerInput, setFriendPeerInput] = useState('');
+  const [copiedRole, setCopiedRole] = useState(null);
 
   if (!isOpen) return null;
 
-  const handleCopyLink = () => {
-    const url = `${window.location.origin}/?room=${roomCode}`;
-    navigator.clipboard?.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleManualConnect = (e) => {
-    e.preventDefault();
-    if (friendPeerInput.trim()) {
-      onConnectDirect(friendPeerInput.trim());
-      setFriendPeerInput('');
+  const handleShareRoleLink = (role) => {
+    const url = `${window.location.origin}/?room=${roomCode}&role=${role}`;
+    if (navigator.share) {
+      navigator.share({
+        title: `Join my Bike Trip on MotoSquad`,
+        text: `Join squad room ${roomCode} as ${role} rider:`,
+        url
+      }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(url);
+      setCopiedRole(role);
+      setTimeout(() => setCopiedRole(null), 2000);
     }
   };
 
   return (
     <div className="fixed inset-0 z-[1500] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-      <div className="bg-[#161F30] border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 max-h-[85vh] overflow-y-auto shadow-2xl">
+      <div className="glass-panel border-t sm:border border-white/15 rounded-t-[32px] sm:rounded-3xl w-full max-w-md p-6 max-h-[85vh] overflow-y-auto shadow-2xl animate-drawer">
+        {/* Grab Handle */}
+        <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 sm:hidden" />
+
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-white/10">
           <div className="flex items-center gap-2">
-            <Users className="w-6 h-6 text-tactical" />
+            <Users className="w-6 h-6 text-amber-400" />
             <h3 className="text-xl font-black text-white">SQUAD ROSTER</h3>
           </div>
-          <button onClick={onClose} className="p-2 text-gray-400 active:text-white rounded-full bg-white/5">
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-white rounded-full bg-white/5">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Squad Invite Card */}
-        <div className="my-5 p-4 rounded-2xl bg-[#0B0F19] border border-white/10 flex items-center justify-between">
-          <div>
-            <div className="text-xs text-gray-400 uppercase font-semibold">Squad Room Code</div>
-            <div className="text-2xl font-black font-mono tracking-wider text-tactical">{roomCode}</div>
+        {/* Room & Invite Header Card */}
+        <div className="my-4 p-4 rounded-2xl bg-[#0B0F19] border border-white/10">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">Shared Room Code</div>
+              <div className="text-2xl font-black font-mono tracking-wider text-tactical">{roomCode}</div>
+            </div>
+            <div className="text-right">
+              <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                riders.size >= 3 ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-300'
+              }`}>
+                {riders.size}/3 Connected
+              </span>
+            </div>
           </div>
-          <button
-            onClick={handleCopyLink}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-tactical text-black font-extrabold text-xs btn-tactical"
-          >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            <span>{copied ? 'COPIED!' : 'SHARE LINK'}</span>
-          </button>
+
+          {/* Quick WhatsApp Invite Buttons for the 2 other slots */}
+          <div className="text-[11px] font-bold text-gray-400 mb-2">Send WhatsApp link to friends:</div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => handleShareRoleLink('Mid')}
+              className="py-2.5 px-3 rounded-xl bg-[#1E293B] active:bg-[#334155] border border-white/15 text-white font-bold text-xs flex items-center justify-center gap-1.5 btn-tactical"
+            >
+              {copiedRole === 'Mid' ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Share2 className="w-3.5 h-3.5 text-tactical" />}
+              <span>{copiedRole === 'Mid' ? 'COPIED!' : 'Invite Mid Rider'}</span>
+            </button>
+
+            <button
+              onClick={() => handleShareRoleLink('Sweep')}
+              className="py-2.5 px-3 rounded-xl bg-[#1E293B] active:bg-[#334155] border border-white/15 text-white font-bold text-xs flex items-center justify-center gap-1.5 btn-tactical"
+            >
+              {copiedRole === 'Sweep' ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Share2 className="w-3.5 h-3.5 text-neonblue" />}
+              <span>{copiedRole === 'Sweep' ? 'COPIED!' : 'Invite Sweep Rider'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Riders List */}
         <div className="space-y-3 mb-6">
           <div className="text-xs uppercase font-bold tracking-wider text-gray-400 flex items-center justify-between">
-            <span>Active Riders ({riders.size}/3)</span>
+            <span>Riders in Formation</span>
             <button onClick={onOpenIce} className="text-dangerred text-[11px] font-bold flex items-center gap-1">
               <HeartPulse className="w-3.5 h-3.5" /> View ICE Cards
             </button>
@@ -125,29 +148,13 @@ export default function RosterModal({
               </div>
             );
           })}
-        </div>
 
-        {/* Direct Connect Form */}
-        <form onSubmit={handleManualConnect} className="pt-2 border-t border-white/10">
-          <label className="text-xs text-gray-400 font-semibold block mb-2">
-            Direct Connect with Friend's ID (Optional):
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Paste friend ID..."
-              value={friendPeerInput}
-              onChange={(e) => setFriendPeerInput(e.target.value)}
-              className="flex-1 bg-[#0B0F19] border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-tactical"
-            />
-            <button
-              type="submit"
-              className="px-3 py-2 bg-[#1E293B] border border-white/20 rounded-xl text-xs font-bold text-tactical active:bg-slate-700"
-            >
-              Connect
-            </button>
-          </div>
-        </form>
+          {riders.size < 3 && (
+            <div className="p-3 rounded-2xl bg-white/5 border border-dashed border-white/15 text-center text-xs text-gray-400">
+              Waiting for {3 - riders.size} other rider(s) to join room <strong className="text-tactical">{roomCode}</strong>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
