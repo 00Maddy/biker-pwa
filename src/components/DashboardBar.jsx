@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Battery, Users, Sun, HeartPulse, BarChart3, Mic, Sparkles, Navigation } from 'lucide-react';
+import { Shield, Battery, Users, Sun, HeartPulse, BarChart3, Mic, Sparkles, Navigation, Cloud, User } from 'lucide-react';
 
 export default function DashboardBar({
   mySpeed,
@@ -11,6 +11,9 @@ export default function DashboardBar({
   onOpenRoster,
   onOpenIce,
   onOpenTripStats,
+  onOpenCloud,
+  user,
+  onOpenAuth,
   isGloveModeOpen,
   onToggleGloveMode,
   isVoiceCommandsActive,
@@ -106,6 +109,32 @@ export default function DashboardBar({
           title="Trip Stats & GPX Route"
         >
           <BarChart3 className="w-4 h-4" />
+        </button>
+
+        {/* Centralized Cloud & Archive */}
+        <button
+          onClick={onOpenCloud}
+          className="p-2 rounded-2xl glass-button text-blue-400 hover:text-blue-300"
+          title="Centralized Cloud & Multi-Day Archive"
+        >
+          <Cloud className="w-4 h-4" />
+        </button>
+
+        {/* User Account & Cloud Profile */}
+        <button
+          onClick={onOpenAuth}
+          className={`p-1.5 rounded-2xl border transition-all ${
+            user
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.25)]'
+              : 'glass-button text-gray-300 hover:text-white'
+          }`}
+          title={user ? `Signed In as ${user.displayName}` : 'Sign In with Google / Account'}
+        >
+          {user?.photoURL ? (
+            <img src={user.photoURL} alt="Profile" className="w-5 h-5 rounded-full object-cover" />
+          ) : (
+            <User className="w-4 h-4" />
+          )}
         </button>
 
         {/* ICE Emergency Profile */}

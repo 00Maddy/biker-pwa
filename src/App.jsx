@@ -9,7 +9,14 @@ import IceModal from './components/IceModal';
 import TripStatsModal from './components/TripStatsModal';
 import RoutePlannerModal from './components/RoutePlannerModal';
 import GloveSwipeOverlay from './components/GloveSwipeOverlay';
+import CloudModal from './components/CloudModal';
+import AuthModal from './components/AuthModal';
+import NavigationHUD from './components/NavigationHUD';
+import DestinationModal from './components/DestinationModal';
 import { PeerSyncService } from './services/peerSync';
+import { cloudSync } from './services/cloudSync';
+import { firebaseAuth } from './services/firebaseAuth';
+import { navigationService } from './services/navigationService';
 import { soundPlayer } from './utils/audioAlert';
 import { wakeLockManager } from './utils/wakeLock';
 import { speedMpsToKmh, calculateDistanceMeters, formatDistance } from './utils/geo';
@@ -43,7 +50,62 @@ export default function App() {
   const [isIceOpen, setIsIceOpen] = useState(false);
   const [isTripStatsOpen, setIsTripStatsOpen] = useState(false);
   const [isRoutePlannerOpen, setIsRoutePlannerOpen] = useState(false);
+  const [isCloudOpen, setIsCloudOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState(firebaseAuth.currentUser);
   const [tripStats, setTripStats] = useState(tripLogger.getStats());
+
+  // Turn-by-Turn Navigation & Auto Re-Routing States
+  const [navigationRoute, setNavigationRoute] = useState(null);
+  const [currentTurn, setCurrentTurn] = useState(null);
+  const [destination, setDestination] = useState(null);
+  const [isRerouting, setIsRerouting] = useState(false);
+  const [isDestinationModalOpen, setIsDestinationModalOpen] = useState(false);
+
+  useEffect(() => {
+    navigationService.onRouteUpdate = (route) => setNavigationRoute(route);
+    navigationService.onTurnInstruction = (turn) => setCurrentTurn(turn);
+    navigationService.onRerouting = () => {
+      setIsRerouting(true);
+      setTimeout(() => setIsRerouting(false), 3500);
+    };
+  }, []);
+
+  const handleStartNavigation = async (destLat, destLng, title = 'Destination') => {
+    if (!myLocation?.lat || !myLocation?.lng) {
+      alert('Waiting for GPS signal before calculating route...');
+      return;
+    }
+    setDestination({ lat: destLat, lng: destLng, title });
+    try {
+      const route = await navigationService.calculateRoute(myLocation.lat, myLocation.lng, destLat, destLng);
+      soundPlayer.speak(`Starting route to ${title}. Distance ${route.distanceKm} kilometers.`);
+    } catch (e) {
+      console.warn('Navigation error:', e);
+    }
+  };
+
+  const handleStopNavigation = () => {
+    navigationService.stopNavigation();
+    setNavigationRoute(null);
+    setCurrentTurn(null);
+    setDestination(null);
+    soundPlayer.speak('Navigation ended');
+  };
+
+  const handleOpenGoogleMaps = () => {
+    if (destination?.lat && destination?.lng) {
+      window.open(
+        `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}&travelmode=driving`,
+        '_blank'
+      );
+    }
+  };
+
+  useEffect(() => {
+    const unsub = firebaseAuth.onAuthChange((u) => setCurrentUser(u));
+    return () => unsub();
+  }, []);
 
   const [isSimulating, setIsSimulating] = useState(false);
   const [networkStatus, setNetworkStatus] = useState('DISCONNECTED');
@@ -100,9 +162,11 @@ export default function App() {
       } else if (action === 'PREV') {
         soundPlayer.playFuel();
         peerSyncRef.current?.broadcastSignal('FUEL', 'Headset button: Need Fuel');
+        cloudSync.sendSignal('FUEL', 'Headset button: Need Fuel', userProfile?.name);
       } else if (action === 'PLAY_PAUSE') {
         soundPlayer.playRegroup();
         peerSyncRef.current?.broadcastSignal('REGROUP', 'Headset button: Regroup');
+        cloudSync.sendSignal('REGROUP', 'Headset button: Regroup', userProfile?.name);
       }
     });
 
@@ -154,6 +218,29 @@ export default function App() {
     });
 
     wakeLockManager.request().then((ok) => setWakeLockActive(ok));
+
+    // Initialize Centralized Cloud Sync
+    cloudSync.connectRoom(profile.roomCode, syncService.myPeerId, {
+      onRidersUpdate: (cloudRiders) => {
+        setRiders((prev) => {
+          const next = new Map(prev);
+          cloudRiders.forEach((r, id) => {
+            if (id !== syncService.myPeerId && !next.has(id)) {
+              next.set(id, { ...r, id, isSelf: false });
+            }
+          });
+          return next;
+        });
+      },
+      onSignalUpdate: (sig) => {
+        setActiveSignal(sig);
+        if (sig.type === 'SOS') soundPlayer.playSOS();
+        else if (sig.type === 'FUEL') soundPlayer.playFuel();
+        else if (sig.type === 'REGROUP') soundPlayer.playRegroup();
+        else if (sig.type === 'BREAK') soundPlayer.playBreak();
+      },
+      onStatusChange: () => {}
+    });
 
     // Automatically Start Hands-Free Voice Commands on Ride Join (Zero Taps!)
     setTimeout(() => {
@@ -211,6 +298,21 @@ export default function App() {
             altitude: pos.coords.altitude,
             battery: myBattery
           });
+
+          cloudSync.syncLocation({
+            lat,
+            lng,
+            speed,
+            heading: pos.coords.heading || 0,
+            altitude: pos.coords.altitude,
+            battery: myBattery,
+            name: profile.name,
+            role: profile.role,
+            color: profile.color
+          });
+
+          // Check for off-route deviation & update navigation turn steps
+          navigationService.updatePosition(lat, lng, speed);
         },
         (err) => console.warn('GPS continuous watch notice:', err),
         { enableHighAccuracy: true, maximumAge: 1500, timeout: 10000 }
@@ -232,15 +334,19 @@ export default function App() {
           if (cmd === 'FUEL') {
             soundPlayer.playFuel();
             sync?.broadcastSignal('FUEL', 'Voice: Fuel stop needed');
+            cloudSync.sendSignal('FUEL', 'Voice: Fuel stop needed', userProfile?.name);
           } else if (cmd === 'REGROUP') {
             soundPlayer.playRegroup();
             sync?.broadcastSignal('REGROUP', 'Voice: Regroup / Pull over safely');
+            cloudSync.sendSignal('REGROUP', 'Voice: Regroup / Pull over safely', userProfile?.name);
           } else if (cmd === 'BREAK') {
             soundPlayer.playBreak();
             sync?.broadcastSignal('BREAK', 'Voice: Chai break requested');
+            cloudSync.sendSignal('BREAK', 'Voice: Chai break requested', userProfile?.name);
           } else if (cmd === 'SOS') {
             soundPlayer.playSOS();
             sync?.broadcastSignal('SOS', 'Voice: CRITICAL EMERGENCY SOS!');
+            cloudSync.sendSignal('SOS', 'Voice: CRITICAL EMERGENCY SOS!', userProfile?.name);
           } else if (cmd === 'UNMUTE') {
             sync?.voiceIntercom?.setMute(false, true);
             setIsMuted(false);
@@ -399,11 +505,26 @@ export default function App() {
 
   if (!userProfile) {
     return (
-      <JoinModal
-        initialRoom={initialRoomFromUrl}
-        initialRole={initialRoleFromUrl}
-        onJoin={handleJoinSquad}
-      />
+      <>
+        <JoinModal
+          initialRoom={initialRoomFromUrl}
+          initialRole={initialRoleFromUrl}
+          onJoin={handleJoinSquad}
+          onOpenAuth={() => setIsAuthOpen(true)}
+        />
+        <AuthModal
+          isOpen={isAuthOpen}
+          onClose={() => setIsAuthOpen(false)}
+          onAuthSuccess={(u) => setCurrentUser(u)}
+          onOpenCloudConfig={() => setIsCloudOpen(true)}
+        />
+        <CloudModal
+          isOpen={isCloudOpen}
+          onClose={() => setIsCloudOpen(false)}
+          currentTripStats={tripStats}
+          roomCode={initialRoomFromUrl || 'TRIP-77'}
+        />
+      </>
     );
   }
 
@@ -423,6 +544,9 @@ export default function App() {
           setTripStats(tripLogger.getStats());
           setIsTripStatsOpen(true);
         }}
+        onOpenCloud={() => setIsCloudOpen(true)}
+        user={currentUser}
+        onOpenAuth={() => setIsAuthOpen(true)}
         isGloveModeOpen={isGloveModeOpen}
         onToggleGloveMode={() => setIsGloveModeOpen(!isGloveModeOpen)}
         isVoiceCommandsActive={isVoiceCommandsActive}
@@ -482,15 +606,30 @@ export default function App() {
       )}
 
       {/* Main Map Canvas */}
-      <MapComponent
-        myLocation={myLocation}
-        riders={riders}
-        speakingRiders={speakingRiders}
-        gpxRoute={gpxRoute}
-        followMode={followMode}
-        setFollowMode={setFollowMode}
-        onOpenRoster={() => setIsRosterOpen(true)}
-      />
+      <div className="relative flex-1 w-full h-full overflow-hidden">
+        {/* Floating Turn-by-Turn Navigation HUD */}
+        <NavigationHUD
+          activeRoute={navigationRoute}
+          currentTurn={currentTurn}
+          isRerouting={isRerouting}
+          onStopNavigation={handleStopNavigation}
+          onOpenGoogleMaps={handleOpenGoogleMaps}
+        />
+
+        <MapComponent
+          myLocation={myLocation}
+          riders={riders}
+          speakingRiders={speakingRiders}
+          gpxRoute={gpxRoute}
+          navigationRoute={navigationRoute}
+          destination={destination}
+          followMode={followMode}
+          setFollowMode={setFollowMode}
+          onOpenRoster={() => setIsRosterOpen(true)}
+          onOpenDestinationModal={() => setIsDestinationModalOpen(true)}
+          onMapClick={(lat, lng) => handleStartNavigation(lat, lng, 'Pinned Location')}
+        />
+      </div>
 
       {/* Full-Screen Glove Swipe Overlay (Knuckle Friendly) */}
       <GloveSwipeOverlay
@@ -498,6 +637,7 @@ export default function App() {
         onClose={() => setIsGloveModeOpen(false)}
         onAction={(type, note) => {
           peerSyncRef.current?.broadcastSignal(type, note);
+          cloudSync.sendSignal(type, note, userProfile?.name);
         }}
       />
 
@@ -520,6 +660,7 @@ export default function App() {
         onDismissSignal={() => setActiveSignal(null)}
         onSendSignal={(type, note) => {
           peerSyncRef.current?.broadcastSignal(type, note);
+          cloudSync.sendSignal(type, note, userProfile?.name);
         }}
       />
 
@@ -563,6 +704,31 @@ export default function App() {
         isOpen={isRoutePlannerOpen}
         onClose={() => setIsRoutePlannerOpen(false)}
         onApplyRoute={handleLoadGPXRoute}
+      />
+
+      {/* Centralized Cloud & Multi-Day Trip History Modal */}
+      <CloudModal
+        isOpen={isCloudOpen}
+        onClose={() => setIsCloudOpen(false)}
+        currentTripStats={tripStats}
+        roomCode={userProfile?.roomCode}
+      />
+
+      {/* Rider Cloud Profile & Auth Modal */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        onAuthSuccess={(u) => setCurrentUser(u)}
+        onOpenCloudConfig={() => setIsCloudOpen(true)}
+      />
+
+      {/* Set Destination Modal & Highway Quick Pit-Stops */}
+      <DestinationModal
+        isOpen={isDestinationModalOpen}
+        onClose={() => setIsDestinationModalOpen(false)}
+        myLocation={myLocation}
+        onStartNavigation={handleStartNavigation}
+        onPickOnMap={() => {}}
       />
     </div>
   );

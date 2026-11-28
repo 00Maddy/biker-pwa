@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { calculateDistanceMeters, formatDistance } from '../utils/geo';
-import { Locate, Users, Compass, Layers, Check } from 'lucide-react';
+import { Locate, Users, Compass, Layers, Check, Navigation, Car } from 'lucide-react';
 
 const MAP_STYLES = [
   {
@@ -43,20 +43,30 @@ export default function MapComponent({
   riders,
   speakingRiders,
   gpxRoute,
+  navigationRoute,
+  destination,
   followMode,
   setFollowMode,
-  onOpenRoster
+  onOpenRoster,
+  onOpenDestinationModal,
+  onMapClick
 }) {
   const [selectedStyleId, setSelectedStyleId] = useState(
     localStorage.getItem('motosquad_map_style') || 'google_roadmap'
   );
   const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [showTraffic, setShowTraffic] = useState(
+    localStorage.getItem('motosquad_show_traffic') !== 'false'
+  );
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const currentTileLayerRef = useRef(null);
+  const trafficLayerRef = useRef(null);
   const markersRef = useRef(new Map());
   const routePolylineRef = useRef(null);
+  const navPolylineRef = useRef(null);
+  const destMarkerRef = useRef(null);
   const waypointMarkersRef = useRef([]);
 
   // Initialize Leaflet Map
@@ -82,11 +92,83 @@ export default function MapComponent({
     currentTileLayerRef.current = tileLayer;
     mapInstanceRef.current = map;
 
+    // Listen to user map clicks for picking destination pin
+    map.on('click', (e) => {
+      onMapClick?.(e.latlng.lat, e.latlng.lng);
+    });
+
     return () => {
       map.remove();
       mapInstanceRef.current = null;
     };
   }, []);
+
+  // Live Traffic Flow Overlay Layer (Google Traffic tiles)
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    const map = mapInstanceRef.current;
+
+    if (showTraffic) {
+      if (!trafficLayerRef.current) {
+        trafficLayerRef.current = L.tileLayer(
+          'https://mt{s}.google.com/vt/lyrs=m,traffic&x={x}&y={y}&z={z}',
+          {
+            subdomains: ['0', '1', '2', '3'],
+            maxZoom: 20,
+            opacity: 0.8
+          }
+        ).addTo(map);
+      }
+    } else {
+      if (trafficLayerRef.current) {
+        trafficLayerRef.current.remove();
+        trafficLayerRef.current = null;
+      }
+    }
+  }, [showTraffic]);
+
+  // Render Turn-by-Turn Dynamic Navigation Route and Destination Pin
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    const map = mapInstanceRef.current;
+
+    if (navPolylineRef.current) {
+      navPolylineRef.current.remove();
+      navPolylineRef.current = null;
+    }
+
+    if (destMarkerRef.current) {
+      destMarkerRef.current.remove();
+      destMarkerRef.current = null;
+    }
+
+    if (navigationRoute?.coordinates?.length > 1) {
+      const polyline = L.polyline(navigationRoute.coordinates, {
+        color: '#00E5FF',
+        weight: 7,
+        opacity: 0.95,
+        lineJoin: 'round',
+        lineCap: 'round'
+      }).addTo(map);
+
+      navPolylineRef.current = polyline;
+    }
+
+    if (destination?.lat && destination?.lng) {
+      const destIcon = L.divIcon({
+        className: 'dest-marker',
+        html: `
+          <div style="background: #00E5FF; border: 2px solid #fff; border-radius: 9999px; box-shadow: 0 0 20px #00E5FF; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; font-size: 20px;">
+            🏁
+          </div>
+        `,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      });
+
+      destMarkerRef.current = L.marker([destination.lat, destination.lng], { icon: destIcon }).addTo(map);
+    }
+  }, [navigationRoute, destination]);
 
   // Switch Tile Layer when style changes
   const switchMapStyle = (styleId) => {
@@ -273,6 +355,36 @@ export default function MapComponent({
           title="Fit Squad & Route on Map"
         >
           <Users className="w-5 h-5" />
+        </button>
+
+        {/* Set Destination & Turn-by-Turn Navigation */}
+        <button
+          onClick={onOpenDestinationModal}
+          className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+            destination
+              ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-black shadow-[0_0_18px_rgba(6,182,212,0.6)] font-black'
+              : 'glass-panel text-amber-400 hover:text-amber-300'
+          }`}
+          title="Set Destination & Turn-by-Turn Navigation"
+        >
+          <Navigation className="w-5 h-5" />
+        </button>
+
+        {/* Live Traffic Flow Toggle */}
+        <button
+          onClick={() => {
+            const next = !showTraffic;
+            setShowTraffic(next);
+            localStorage.setItem('motosquad_show_traffic', String(next));
+          }}
+          className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+            showTraffic
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.3)] ring-1 ring-emerald-400'
+              : 'glass-panel text-gray-400 hover:text-white'
+          }`}
+          title={showTraffic ? 'Live Traffic: ACTIVE (Tap to hide)' : 'Live Traffic: OFF (Tap to show)'}
+        >
+          <span className="text-base leading-none">🚦</span>
         </button>
 
         {/* High-Definition Map Layer Selector Toggle */}

@@ -178,6 +178,22 @@ class SoundSynthesizer {
     osc.start(now);
     osc.stop(now + 0.1);
   }
+
+  // Voice speech synthesis for helmet navigation & alerts
+  speak(text) {
+    if ('speechSynthesis' in window && text) {
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.05;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        console.warn('Speech synthesis error:', e);
+      }
+    }
+  }
 }
 
 export const soundPlayer = new SoundSynthesizer();
