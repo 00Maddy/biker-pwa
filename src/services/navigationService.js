@@ -93,6 +93,8 @@ export class NavigationService {
     // (this will be done at the end of calculateRoute)
 
 
+      // Reset last recalc timestamp now that we have a fresh route
+      this.lastRecalcTime = Date.now();
       this.onRouteUpdate?.(this.activeRoute);
       return this.activeRoute;
     } catch (err) {
