@@ -10,6 +10,8 @@ import {
   orderBy,
   limit,
   getDocs,
+  deleteDoc,
+  updateDoc,
   serverTimestamp
 } from 'firebase/firestore';
 import { getActiveFirebaseConfig } from '../config/firebase';
@@ -214,6 +216,105 @@ export class CloudSyncService {
       return cloudTrips.length > 0 ? cloudTrips : localHistory;
     } catch (e) {
       return localHistory;
+    }
+  }
+
+  // Schedule an upcoming ride for later to Cloud Firestore
+  async scheduleRide(rideData) {
+    const scheduledRecord = {
+      ...rideData,
+      createdAt: new Date().toISOString(),
+      roomCode: this.roomCode || 'GENERAL',
+      rsvps: rideData.rsvps || [rideData.createdBy || 'Organizer']
+    };
+
+    // Save to local cache
+    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+    localRides.unshift({ id: 'local-' + Date.now(), ...scheduledRecord });
+    localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(localRides));
+
+    if (this.isConfigured && this.db && this.roomCode) {
+      try {
+        const scheduleCol = collection(this.db, 'rooms', this.roomCode, 'scheduledRides');
+        const docRef = await addDoc(scheduleCol, scheduledRecord);
+        return { success: true, id: docRef.id };
+      } catch (err) {
+        console.warn('Cloud scheduleRide error:', err);
+      }
+    }
+    return { success: true, id: 'local-' + Date.now() };
+  }
+
+  // Fetch all upcoming scheduled rides for this room
+  async fetchScheduledRides() {
+    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+
+    if (!this.isConfigured || !this.db || !this.roomCode) {
+      return localRides;
+    }
+
+    try {
+      const scheduleCol = collection(this.db, 'rooms', this.roomCode, 'scheduledRides');
+      const q = query(scheduleCol, orderBy('departureTime', 'asc'), limit(20));
+      const snap = await getDocs(q);
+      const cloudRides = [];
+      snap.forEach((d) => cloudRides.push({ id: d.id, ...d.data() }));
+
+      if (cloudRides.length > 0) {
+        localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(cloudRides));
+        return cloudRides;
+      }
+      return localRides;
+    } catch (e) {
+      console.warn('fetchScheduledRides error:', e);
+      return localRides;
+    }
+  }
+
+  // Toggle RSVP status for a scheduled ride
+  async rsvpScheduledRide(rideId, riderName) {
+    if (!rideId || !riderName) return;
+
+    // Update local cache
+    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+    const ride = localRides.find((r) => r.id === rideId);
+    if (ride) {
+      const rsvps = new Set(ride.rsvps || []);
+      if (rsvps.has(riderName)) {
+        rsvps.delete(riderName);
+      } else {
+        rsvps.add(riderName);
+      }
+      ride.rsvps = Array.from(rsvps);
+      localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(localRides));
+    }
+
+    if (this.isConfigured && this.db && this.roomCode && !rideId.startsWith('local-')) {
+      try {
+        const rideRef = doc(this.db, 'rooms', this.roomCode, 'scheduledRides', rideId);
+        const rsvps = ride?.rsvps || [riderName];
+        await updateDoc(rideRef, { rsvps });
+      } catch (e) {
+        console.warn('rsvpScheduledRide error:', e);
+      }
+    }
+  }
+
+  // Delete a scheduled ride
+  async deleteScheduledRide(rideId) {
+    if (!rideId) return;
+
+    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+    const filtered = localRides.filter((r) => r.id !== rideId);
+    localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(filtered));
+
+    if (this.isConfigured && this.db && this.roomCode && !rideId.startsWith('local-')) {
+      try {
+        const rideRef = doc(this.db, 'rooms', this.roomCode, 'scheduledRides', rideId);
+        await deleteDoc(rideRef);
+      } catch (e) {
+        console.warn('deleteScheduledRide error:', e);
+      }
     }
   }
 

@@ -20,8 +20,8 @@ export default function InviteModal({ isOpen, onClose, roomCode }) {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Join my MotoSquad Convoy (${roomCode})`,
-          text: `Tap this link to join our live motorcycle GPS radar and voice intercom:`,
+          title: `Join my CRUIZR Convoy (${roomCode})`,
+          text: `Tap this link to join our live CRUIZR motorcycle GPS radar and voice intercom:`,
           url: inviteUrl
         });
       } catch (e) {}

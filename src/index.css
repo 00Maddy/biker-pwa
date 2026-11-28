@@ -65,57 +65,133 @@ html, body, #root {
   background-color: #E2E8F0;
 }
 
-/* Cruizr Map Location Puck (Blue Radar Pulse) */
-.cruizr-puck {
-  position: relative;
-  width: 24px;
-  height: 24px;
+/* ============================================================ */
+/* CRUIZR CLEAN RETINA MAP DESIGN SYSTEM                         */
+/* Matches Cruizr screenshots: crisp vector look, zero clutter  */
+/* ============================================================ */
+
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  background-color: #EDF3ED !important; /* Soft natural terrain tint */
 }
 
-.cruizr-puck-core {
-  width: 16px;
-  height: 16px;
-  background-color: #0284C7;
+/* 1. Cruizr GPS Location Puck (Matching screenshot 13.15.54 (1)) */
+.cruizr-gps-puck {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cruizr-gps-core {
+  width: 18px;
+  height: 18px;
+  background-color: #1A73E8;
   border: 3px solid #FFFFFF;
   border-radius: 50%;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  position: relative;
+  z-index: 10;
 }
 
-.cruizr-puck-pulse {
-  width: 44px;
-  height: 44px;
-  background-color: rgba(2, 132, 199, 0.25);
-  border: 1px solid rgba(2, 132, 199, 0.45);
+.cruizr-gps-pulse {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  background: radial-gradient(circle, rgba(26, 115, 232, 0.3) 0%, rgba(26, 115, 232, 0.08) 60%, rgba(26, 115, 232, 0) 100%);
   border-radius: 50%;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  animation: cruizr-pulse 2s infinite ease-out;
-  z-index: 1;
+  animation: cruizr-radar-wave 2.2s infinite ease-out;
+  z-index: 5;
+  pointer-events: none;
 }
 
-@keyframes cruizr-pulse {
+@keyframes cruizr-radar-wave {
   0% {
-    transform: translate(-50%, -50%) scale(0.5);
-    opacity: 1;
+    transform: scale(0.4);
+    opacity: 0.9;
   }
   100% {
-    transform: translate(-50%, -50%) scale(1.6);
+    transform: scale(1.6);
     opacity: 0;
   }
 }
 
-/* Leaflet Container */
-.leaflet-container {
-  height: 100%;
-  width: 100%;
-  background-color: #EBF0F5 !important;
+/* 2. Cruizr Squad Member Avatar Coins (Matching screenshot 13.16.04) */
+.cruizr-member-avatar {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #FF5722;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cruizr-member-avatar:hover {
+  transform: scale(1.1);
+}
+
+/* Leader Gold Crown Badge */
+.cruizr-crown-badge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  font-size: 13px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+
+/* Speaking Emerald Glow */
+.cruizr-speaking-glow {
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.4), 0 4px 14px rgba(16, 185, 129, 0.5);
+  animation: cruizr-speak-pulse 1.2s infinite ease-in-out;
+}
+
+@keyframes cruizr-speak-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+/* 3. Google-Style Red Teardrop Destination Pin */
+.cruizr-dest-pin {
+  width: 32px;
+  height: 42px;
+  position: relative;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  cursor: pointer;
+}
+
+/* 4. Cruizr Stop / Waypoint Pin (Amber Badge) */
+.cruizr-stop-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: #F59E0B;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.cruizr-stop-pin:hover {
+  transform: scale(1.15);
 }
 
 /* Custom Scrollbar for Cruizr Bottom Sheets */

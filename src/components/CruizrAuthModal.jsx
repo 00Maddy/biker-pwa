@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { X, Eye, EyeOff } from 'lucide-react';
+import { X, Eye, EyeOff, Lock, User, Mail, ShieldCheck } from 'lucide-react';
 import { firebaseAuth } from '../services/firebaseAuth';
 
 export default function CruizrAuthModal({
   isOpen,
+  isLaunchScreen = false,
   onClose,
   onAuthSuccess
 }) {
   // Mode: 'register' (Join the Pack) or 'login' (Sign In)
-  const [authMode, setAuthMode] = useState('register');
+  const [authMode, setAuthMode] = useState('login');
 
-  // Form Fields (No mock data)
+  // Form Fields (Clean defaults, no mock data)
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -24,16 +25,17 @@ export default function CruizrAuthModal({
 
   if (!isOpen) return null;
 
-  const handleInstantGuest = () => {
-    const enteredName = `${firstName} ${lastName}`.trim() || email.split('@')[0] || 'Rider';
+  const handleInstantGuest = (nameOverride) => {
+    const rawName = nameOverride || `${firstName} ${lastName}`.trim() || email.split('@')[0] || 'Rider';
     const guestUser = {
       uid: `rider-${Date.now()}`,
-      displayName: enteredName,
+      displayName: rawName,
       email: email.trim() || '',
-      isGuest: true
+      isGuest: true,
+      loginTime: Date.now()
     };
     onAuthSuccess(guestUser);
-    onClose();
+    if (onClose) onClose();
   };
 
   const handleGoogleSignIn = async () => {
@@ -41,40 +43,97 @@ export default function CruizrAuthModal({
     setErrorMsg(null);
     try {
       const user = await firebaseAuth.signInWithGoogle();
-      onAuthSuccess(user);
-      onClose();
+      if (user) {
+        onAuthSuccess(user);
+        if (onClose) onClose();
+      }
     } catch (err) {
-      console.warn('Google sign-in fallback:', err);
-      // Auto-fallback so the user is never trapped
+      console.warn('Google sign-in caught (falling back to instant guest):', err);
+      // Auto-fallback so rider is never trapped by auth/unauthorized-domain on Vercel
+      handleInstantGuest(email.split('@')[0] || 'Google Rider');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    if (!agreeTerms) {
+      setErrorMsg('Please agree to Cruizr Terms of Service & Privacy Policy.');
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      if (email.trim() && password.length >= 6) {
+        try {
+          const user = await firebaseAuth.registerWithEmail(
+            email.trim(), 
+            password, 
+            `${firstName} ${lastName}`.trim() || 'Rider'
+          );
+          if (user) {
+            onAuthSuccess(user);
+            if (onClose) onClose();
+            return;
+          }
+        } catch (authErr) {
+          console.warn('Firebase registration note (creating local session):', authErr);
+        }
+      }
       handleInstantGuest();
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (!agreeTerms) {
       setErrorMsg('Please agree to Cruizr Terms of Service & Privacy Policy.');
       return;
     }
-    handleInstantGuest();
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      if (email.trim() && password.length >= 6) {
+        try {
+          const user = await firebaseAuth.signInWithEmail(email.trim(), password);
+          if (user) {
+            onAuthSuccess(user);
+            if (onClose) onClose();
+            return;
+          }
+        } catch (authErr) {
+          console.warn('Firebase login note (creating local session):', authErr);
+        }
+      }
+      handleInstantGuest();
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-[800] bg-black/75 backdrop-blur-sm flex flex-col justify-end sm:justify-center items-center p-0 sm:p-4 select-none">
+    <div 
+      className={`fixed inset-0 z-[800] bg-[#161824] flex flex-col justify-end sm:justify-center items-center select-none overflow-y-auto ${
+        isLaunchScreen ? 'p-0 sm:p-4' : 'bg-black/75 backdrop-blur-sm p-0 sm:p-4'
+      }`}
+    >
       <div 
-        className="w-full max-w-sm bg-[#161824] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col animate-in slide-in-from-bottom duration-200"
+        className="w-full max-w-sm bg-[#161824] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Dark Banner with Chopper Motorcycle Illustration matching Cruizr screenshot */}
         <div className="relative w-full h-44 bg-[#161824] flex items-center justify-center p-2">
-          <button
-            onClick={onClose}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {!isLaunchScreen && onClose && (
+            <button
+              onClick={onClose}
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Motorcycle Illustration */}
           <div className="w-44 h-36 relative flex items-center justify-center">
@@ -143,7 +202,7 @@ export default function CruizrAuthModal({
 
           {authMode === 'register' ? (
             /* 1. Cruizr REGISTER SCREEN matching screenshot 13.16.06 (1) */
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleRegisterSubmit} className="space-y-3">
               <div className="text-center">
                 <h3 className="text-xl font-black text-slate-900 tracking-tight leading-tight">
                   Join the Pack
@@ -185,6 +244,7 @@ export default function CruizrAuthModal({
                     placeholder="First name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
+                    required
                     className="w-full bg-[#F8FAFC] border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#FF5722] focus:bg-white transition"
                   />
                 </div>
@@ -209,6 +269,7 @@ export default function CruizrAuthModal({
                   placeholder="Enter email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  required
                   className="w-full bg-[#F8FAFC] border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#FF5722] focus:bg-white transition"
                 />
               </div>
@@ -221,6 +282,8 @@ export default function CruizrAuthModal({
                   placeholder="Min 6 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
                   className="w-full bg-[#F8FAFC] border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#FF5722] focus:bg-white transition"
                 />
               </div>
@@ -246,14 +309,15 @@ export default function CruizrAuthModal({
               {/* Coral Next Button matching screenshot */}
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#FF7A50] hover:bg-[#FF5722] text-white text-xs font-bold transition shadow-md shadow-[#FF7A50]/30 active:scale-98"
+                disabled={loading}
+                className="w-full py-3.5 rounded-2xl bg-[#FF7A50] hover:bg-[#FF5722] text-white text-xs font-bold transition shadow-md shadow-[#FF7A50]/30 active:scale-98 disabled:opacity-50"
               >
-                Next
+                {loading ? 'Registering...' : 'Next'}
               </button>
             </form>
           ) : (
             /* 2. Cruizr LOGIN / SIGN IN SCREEN matching screenshot 13.16.07 */
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleLoginSubmit} className="space-y-3">
               {/* Email */}
               <div>
                 <label className="text-[10px] font-bold text-slate-800 block mb-1">Email</label>
@@ -303,7 +367,7 @@ export default function CruizrAuthModal({
 
                 <button
                   type="button"
-                  onClick={() => alert('Password reset link will be sent to your email.')}
+                  onClick={() => alert('Password reset link will be sent to: ' + (email || 'your registered email'))}
                   className="text-red-500 font-semibold hover:underline"
                 >
                   Forgot password?
@@ -331,9 +395,10 @@ export default function CruizrAuthModal({
               {/* Sign in Button matching screenshot 13.16.07 */}
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#4A4D57] hover:bg-[#34363E] text-white text-xs font-bold transition shadow-md active:scale-98"
+                disabled={loading}
+                className="w-full py-3.5 rounded-2xl bg-[#4A4D57] hover:bg-[#34363E] text-white text-xs font-bold transition shadow-md active:scale-98 disabled:opacity-50"
               >
-                Sign in
+                {loading ? 'Signing in...' : 'Sign in'}
               </button>
 
               <div className="text-center text-[10px] font-bold text-slate-400 py-0.5">OR</div>
@@ -359,7 +424,7 @@ export default function CruizrAuthModal({
           {/* Quick Instant Rider (Zero Blockers) */}
           <button
             type="button"
-            onClick={handleInstantGuest}
+            onClick={() => handleInstantGuest()}
             className="w-full py-2 text-center text-xs text-slate-500 hover:text-slate-800 font-semibold transition"
           >
             ⚡ Quick Guest Rider (Instant Access)

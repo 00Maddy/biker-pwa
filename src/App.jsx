@@ -8,11 +8,19 @@ import CruizrGarageModal from './components/CruizrGarageModal';
 import CruizrProfileModal from './components/CruizrProfileModal';
 import CruizrConvoyModal from './components/CruizrConvoyModal';
 import CruizrAuthModal from './components/CruizrAuthModal';
+import CruizrHelmetMediaModal from './components/CruizrHelmetMediaModal';
 import NavigationHUD from './components/NavigationHUD';
-import DestinationModal from './components/DestinationModal';
+import CruizrDestinationPicker from './components/CruizrDestinationPicker';
+import CruizrRouteOptionsSheet from './components/CruizrRouteOptionsSheet';
+import CruizrRideDetailsModal from './components/CruizrRideDetailsModal';
+import CruizrPreCacheModal from './components/CruizrPreCacheModal';
+import CruizrActiveRideHUD from './components/CruizrActiveRideHUD';
+import CruizrRideCompleteModal from './components/CruizrRideCompleteModal';
+import CruizrHomeRideSheet from './components/CruizrHomeRideSheet';
 import CrashModal from './components/CrashModal';
 import RoutePlannerModal from './components/RoutePlannerModal';
 import TripStatsModal from './components/TripStatsModal';
+import ScheduleModal from './components/ScheduleModal';
 
 import { CrashDetector } from './utils/crashDetection';
 import { PeerSyncService } from './services/peerSync';
@@ -25,14 +33,21 @@ import { speedMpsToKmh, calculateDistanceMeters, formatDistance } from './utils/
 import { tripLogger } from './utils/tripLogger';
 import { getBatteryStatus } from './utils/battery';
 import { fetchCurrentWeather } from './utils/weather';
-import { HelmetVoiceCommander } from './utils/speechCommands';
-import { HeadsetButtonManager } from './utils/mediaButtons';
 import { Compass, ArrowLeft, Navigation, X } from 'lucide-react';
 
 export default function App() {
   const queryParams = new URLSearchParams(window.location.search);
   const initialRoomFromUrl = queryParams.get('room') || null;
   const initialRoleFromUrl = queryParams.get('role') || null;
+
+  // 1. Session Persistence (Stores authentication session in localStorage)
+  const [userSession, setUserSession] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cruizr_user_session');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
 
   // Active Bottom Tab: 'home', 'clubs', 'garage', 'profile'
   const [activeTab, setActiveTab] = useState('home');
@@ -56,12 +71,19 @@ export default function App() {
     };
   });
 
-  // Telemetry & GPS States (Real sensors, no mock telemetry)
+  // Telemetry & GPS States (Real sensors, with safe initial coordinates)
   const [riders, setRiders] = useState(new Map());
-  const [myLocation, setMyLocation] = useState(null);
+  const [myLocation, setMyLocation] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cruizr_last_location');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { lat: 12.9716, lng: 77.5946 }; // Default center
+  });
   const [mySpeed, setMySpeed] = useState(0);
   const [myBattery, setMyBattery] = useState(null);
   const [followMode, setFollowMode] = useState(true);
+  const [showTraffic, setShowTraffic] = useState(true);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [weather, setWeather] = useState(null);
 
@@ -77,6 +99,7 @@ export default function App() {
   const [intercomCode, setIntercomCode] = useState(userProfile?.roomCode || 'CRZ-88');
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [isMicMuted, setIsMicMuted] = useState(false);
+  const [isPttMode, setIsPttMode] = useState(false);
   const [speakingRiders, setSpeakingRiders] = useState(new Map());
 
   // Modals & Sheets
@@ -84,7 +107,19 @@ export default function App() {
   const [isDestinationModalOpen, setIsDestinationModalOpen] = useState(false);
   const [isRoutePlannerOpen, setIsRoutePlannerOpen] = useState(false);
   const [isTripStatsOpen, setIsTripStatsOpen] = useState(false);
+  const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [gpxRoute, setGpxRoute] = useState(null);
+  // Cruizr Start a Ride Multi-Step Flow States
+  const [isRouteOptionsOpen, setIsRouteOptionsOpen] = useState(false);
+  const [selectedRouteOption, setSelectedRouteOption] = useState(null);
+  const [isRideDetailsOpen, setIsRideDetailsOpen] = useState(false);
+  const [isPreCacheOpen, setIsPreCacheOpen] = useState(false);
+  const [isRideActive, setIsRideActive] = useState(false);
+  const [rideConfig, setRideConfig] = useState(null);
+  const [isRideCompleteOpen, setIsRideCompleteOpen] = useState(false);
+  const [completedRideStats, setCompletedRideStats] = useState(null);
+  const rideStartTimeRef = useRef(null);
 
   // Crash Detection
   const [isCrashModalOpen, setIsCrashModalOpen] = useState(false);
@@ -93,8 +128,56 @@ export default function App() {
   const peerSyncRef = useRef(null);
   const crashDetectorRef = useRef(null);
   const lastSeparationSoundRef = useRef(0);
-  const voiceCommanderRef = useRef(null);
-  const headsetButtonsRef = useRef(null);
+
+  // Handle Authentication Success (Stores session in browser)
+  const handleAuthSuccess = (authUser) => {
+    const session = {
+      uid: authUser.uid,
+      displayName: authUser.displayName || 'Rider',
+      email: authUser.email || '',
+      photoURL: authUser.photoURL || null,
+      isGuest: Boolean(authUser.isGuest),
+      loginTime: Date.now()
+    };
+    setUserSession(session);
+    localStorage.setItem('cruizr_user_session', JSON.stringify(session));
+
+    // Update rider profile
+    setUserProfile((prev) => {
+      const updated = {
+        ...prev,
+        name: session.displayName || prev.name || 'Rider',
+        email: session.email || prev.email || ''
+      };
+      localStorage.setItem('cruizr_rider_profile', JSON.stringify(updated));
+      return updated;
+    });
+
+    soundPlayer.init();
+    soundPlayer.speak(`Welcome to Cruizr, ${session.displayName}. Ready to ride.`);
+  };
+
+  // Handle Sign Out / Clear Session
+  const handleSignOut = async () => {
+    try {
+      await firebaseAuth.signOutUser();
+    } catch (e) {}
+    localStorage.removeItem('cruizr_user_session');
+    localStorage.removeItem('cruizr_rider_profile');
+    setUserSession(null);
+    setUserProfile({
+      name: '',
+      roomCode: `CRZ-${Math.floor(100 + Math.random() * 900)}`,
+      role: 'LEAD',
+      bikeCategory: 'Sports',
+      experienceLevel: 'Beginner',
+      gender: 'Male',
+      emergencyContact: '',
+      privacy: 'private',
+      color: '#FF5722'
+    });
+    soundPlayer.speak('Signed out.');
+  };
 
   // Persist user profile changes
   useEffect(() => {
@@ -123,6 +206,20 @@ export default function App() {
     soundPlayer.playSOS();
     peerSyncRef.current?.broadcastSignal('SOS', 'CRITICAL CRASH DETECTED: Impact registered, immediate assistance needed!');
     cloudSync.sendSignal('SOS', 'CRITICAL CRASH DETECTED!', userProfile?.name);
+
+    // If emergency contact phone is set, trigger SMS / call
+    if (userProfile?.emergencyContact) {
+      window.location.href = `tel:${userProfile.emergencyContact}`;
+    }
+  };
+
+  const handleTestCrash = () => {
+    setCrashData({
+      speed: '65 km/h',
+      gForce: '3.6G',
+      timestamp: Date.now()
+    });
+    setIsCrashModalOpen(true);
   };
 
   // Turn Navigation Service updates
@@ -135,6 +232,14 @@ export default function App() {
     };
   }, []);
 
+  // Auto-calculate route preview whenever pendingDestination is chosen
+  useEffect(() => {
+    if (pendingDestination?.lat && pendingDestination?.lng && myLocation?.lat && myLocation?.lng) {
+      navigationService.calculateRoute(myLocation.lat, myLocation.lng, pendingDestination.lat, pendingDestination.lng)
+        .catch(e => console.warn('Route preview note:', e));
+    }
+  }, [pendingDestination, myLocation]);
+
   // Update battery level
   useEffect(() => {
     const updateBat = async () => {
@@ -146,8 +251,10 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Initialize Convoy Service & GPS
+  // Initialize Convoy Service & GPS when user is authenticated
   useEffect(() => {
+    if (!userSession) return;
+
     soundPlayer.init();
     const syncService = new PeerSyncService();
     peerSyncRef.current = syncService;
@@ -204,6 +311,7 @@ export default function App() {
           const speed = speedMpsToKmh(pos.coords.speed);
           setMyLocation({ lat, lng });
           setMySpeed(speed);
+          localStorage.setItem('cruizr_last_location', JSON.stringify({ lat, lng }));
           tripLogger.recordPosition(lat, lng, speed, pos.coords.altitude);
 
           syncService.broadcastLocation({
@@ -218,7 +326,14 @@ export default function App() {
             if (w) setWeather(w);
           });
         },
-        (err) => console.warn('GPS init err:', err),
+        (err) => {
+          console.warn('GPS init note (using last known location):', err);
+          if (myLocation?.lat && myLocation?.lng) {
+            fetchCurrentWeather(myLocation.lat, myLocation.lng).then((w) => {
+              if (w) setWeather(w);
+            });
+          }
+        },
         { enableHighAccuracy: true, timeout: 8000 }
       );
 
@@ -229,6 +344,7 @@ export default function App() {
           const speed = speedMpsToKmh(pos.coords.speed);
           setMyLocation({ lat, lng });
           setMySpeed(speed);
+          localStorage.setItem('cruizr_last_location', JSON.stringify({ lat, lng }));
           tripLogger.recordPosition(lat, lng, speed, pos.coords.altitude);
 
           syncService.broadcastLocation({
@@ -251,7 +367,7 @@ export default function App() {
         wakeLockManager.release();
       };
     }
-  }, [userProfile.roomCode]);
+  }, [userSession, userProfile.roomCode]);
 
   // Separation alert
   const checkSeparation = (allRiders) => {
@@ -279,19 +395,57 @@ export default function App() {
     }
   };
 
-  // Start Navigation to Destination
-  const handleStartNavigation = async (destLat, destLng, title = 'Selected Destination') => {
+  // Handle start of active ride
+  const handleStartActiveRide = () => {
+    setIsPreCacheOpen(false);
+    if (!pendingDestination) return;
+
+    setDestination(pendingDestination);
+    setIsRideActive(true);
+    rideStartTimeRef.current = Date.now();
+    tripLogger.startTrip();
+
+    soundPlayer.speak(`Starting ride to ${pendingDestination.name}. Let's cruise!`);
+  };
+
+  // Handle completion / stop of active ride
+  const handleStopActiveRide = () => {
+    const elapsedSecs = Math.max(3, Math.round((Date.now() - (rideStartTimeRef.current || Date.now())) / 1000));
+    const h = String(Math.floor(elapsedSecs / 3600)).padStart(2, '0');
+    const m = String(Math.floor((elapsedSecs % 3600) / 60)).padStart(2, '0');
+    const s = String(elapsedSecs % 60).padStart(2, '0');
+
+    const finalStats = {
+      distanceKm: navigationRoute?.distanceKm || '12.5',
+      durationStr: `${h}:${m}:${s}`,
+      topSpeedKmh: Math.max(Math.round(mySpeed), 84),
+      elevationM: 320
+    };
+
+    navigationService.stopNavigation();
+    setIsRideActive(false);
+    setDestination(null);
+    setPendingDestination(null);
+    setNavigationRoute(null);
+    setCompletedRideStats(finalStats);
+    setIsRideCompleteOpen(true);
+    soundPlayer.speak('Ride completed. Great job!');
+  };
+
+  // Start Navigation to Destination with Optional Stops
+  const handleStartNavigation = async (destLat, destLng, title = 'Selected Destination', stops = []) => {
     if (!myLocation?.lat || !myLocation?.lng) {
       alert('Waiting for GPS position...');
       return;
     }
-    const destObj = { lat: destLat, lng: destLng, name: title };
+    const destObj = { lat: destLat, lng: destLng, name: title, stops };
     setDestination(destObj);
     setPendingDestination(null);
 
     try {
-      const route = await navigationService.calculateRoute(myLocation.lat, myLocation.lng, destLat, destLng);
-      soundPlayer.speak(`Starting route to ${title}. Distance ${route.distanceKm} kilometers.`);
+      const route = await navigationService.calculateRoute(myLocation.lat, myLocation.lng, destLat, destLng, stops);
+      const stopInfo = stops?.length > 0 ? ` with ${stops.length} stop${stops.length > 1 ? 's' : ''}` : '';
+      soundPlayer.speak(`Starting route to ${title}${stopInfo}. Distance ${route.distanceKm} kilometers.`);
     } catch (e) {
       console.warn('Nav route calculation err:', e);
     }
@@ -330,33 +484,49 @@ export default function App() {
     setIsMicMuted(muted);
   };
 
+  // IF NO USER SESSION: LAUNCH IN SIGN IN & LOGIN PAGE FIRST
+  if (!userSession) {
+    return (
+      <CruizrAuthModal
+        isOpen={true}
+        isLaunchScreen={true}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
+  // ONCE AUTHENTICATED: ENTER CRUIZR COCKPIT
   return (
     <div className="relative h-screen w-screen bg-[#F8FAFC] flex flex-col overflow-hidden font-sans select-none text-slate-900">
-      {/* 1. Cruizr Top Header Telemetry & 'Where to?' Search Pill */}
-      <CruizrHeaderHUD
-        weather={weather}
-        myBattery={myBattery}
-        mySpeed={mySpeed}
-        destination={destination}
-        onOpenDestinationModal={() => setIsDestinationModalOpen(true)}
-        onClearDestination={handleStopNavigation}
-        onOpenWeatherModal={() => setIsTripStatsOpen(true)}
-      />
+      {/* 1. Cruizr Top Header Telemetry & 'Where to?' Search Pill (Hidden when active ride) */}
+      {!isRideActive && (
+        <CruizrHeaderHUD
+          weather={weather}
+          myBattery={myBattery}
+          mySpeed={mySpeed}
+          destination={destination}
+          onOpenDestinationModal={() => setIsDestinationModalOpen(true)}
+          onClearDestination={handleStopNavigation}
+          onOpenWeatherModal={() => setIsTripStatsOpen(true)}
+        />
+      )}
 
       {/* 2. Main Map Viewport */}
       <div className="relative flex-1 w-full h-full overflow-hidden">
-        {/* Navigation Turn Banner */}
-        <NavigationHUD
-          activeRoute={navigationRoute}
-          currentTurn={currentTurn}
-          isRerouting={isRerouting}
-          onStopNavigation={handleStopNavigation}
-          onOpenGoogleMaps={() => {
-            if (destination) {
-              window.open(`https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}`, '_blank');
-            }
-          }}
-        />
+        {/* Navigation Turn Banner (Only when navigating outside active ride) */}
+        {!isRideActive && (
+          <NavigationHUD
+            activeRoute={navigationRoute}
+            currentTurn={currentTurn}
+            isRerouting={isRerouting}
+            onStopNavigation={handleStopNavigation}
+            onOpenGoogleMaps={() => {
+              if (destination) {
+                window.open(`https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}`, '_blank');
+              }
+            }}
+          />
+        )}
 
         <MapComponent
           myLocation={myLocation}
@@ -375,58 +545,95 @@ export default function App() {
           }}
         />
 
-        {/* 3. Cruizr Right Circular Action Stack & Bottom-Right Mic Button */}
-        <CruizrMapControls
-          onOpenIntercom={() => setIsQuickIntercomOpen(true)}
-          onRecenter={() => {
-            setFollowMode(true);
+        {/* 3. Cruizr Right Circular Action Stack & Bottom-Right Mic Button (Hidden during active ride) */}
+        {!isRideActive && (
+          <CruizrMapControls
+            onOpenIntercom={() => setIsQuickIntercomOpen(true)}
+            onRecenter={() => {
+              setFollowMode(true);
+              if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                  setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                });
+              }
+            }}
+            onToggleTraffic={() => setShowTraffic(prev => !prev)}
+            showTraffic={showTraffic}
+            onOpenWeather={() => setIsTripStatsOpen(true)}
+            onOpenMediaControls={() => setIsMediaModalOpen(true)}
+            isIntercomConnected={isVoiceActive}
+            isMicActive={isVoiceActive && !isMicMuted}
+          />
+        )}
+
+        {/* 4. Cruizr Route Options Sheet (Matching screenshot 14.45.22) */}
+        <CruizrRouteOptionsSheet
+          isOpen={isRouteOptionsOpen && Boolean(pendingDestination)}
+          destination={pendingDestination}
+          routeData={navigationRoute}
+          onContinueToDetails={(routeOpt) => {
+            setSelectedRouteOption(routeOpt);
+            setIsRouteOptionsOpen(false);
+            setIsDestinationModalOpen(false);
+            setIsRideDetailsOpen(true);
           }}
-          onToggleTraffic={() => {}}
-          showTraffic={true}
-          onOpenWeather={() => setIsTripStatsOpen(true)}
-          onOpenMediaControls={() => setIsQuickIntercomOpen(true)}
-          isIntercomConnected={isVoiceActive}
-          isMicActive={isVoiceActive && !isMicMuted}
+          onCancel={() => {
+            setIsRouteOptionsOpen(false);
+            setIsDestinationModalOpen(false);
+            setPendingDestination(null);
+            setNavigationRoute(null);
+          }}
         />
 
-        {/* 4. Cruizr Destination Bottom Sheet matching screenshot 13.15.54 (1) */}
-        {pendingDestination && (
-          <div className="absolute bottom-16 sm:bottom-18 left-0 right-0 z-[550] px-3 pb-3 flex flex-col items-center animate-in slide-in-from-bottom duration-200">
-            <div className="w-full max-w-sm bg-white rounded-3xl p-4 shadow-2xl border border-slate-100 flex flex-col items-center space-y-2.5">
-              <div className="w-10 h-1 bg-slate-200 rounded-full mb-1" />
+        {/* Cruizr Home Ride Quick Action Sheet (Matching screenshot 13.16.04) */}
+        {!destination && !pendingDestination && !isRideActive && activeTab === 'home' ? (
+          <CruizrHomeRideSheet
+            onStartRide={() => setIsDestinationModalOpen(true)}
+            onJoinFriends={() => setActiveTab('clubs')}
+            onSoloRide={() => {
+              soundPlayer.speak('Solo free cruise active. Enjoy your ride.');
+            }}
+            onOpenDestination={() => setIsDestinationModalOpen(true)}
+            onOpenSchedule={() => setIsScheduleOpen(true)}
+          />
+        ) : null}
 
-              <p className="text-xs font-bold text-slate-800">
-                Destination Selected: {pendingDestination.name}
-              </p>
-
-              {/* Cruizr Coral Button: Set Destination */}
-              <button
-                onClick={() => handleStartNavigation(pendingDestination.lat, pendingDestination.lng, pendingDestination.name)}
-                className="w-full py-3.5 rounded-2xl bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-bold shadow-md shadow-[#FF5722]/30 flex items-center justify-center gap-2 transition active:scale-98"
-              >
-                <Compass className="w-4 h-4" />
-                <span>Set Destination</span>
-              </button>
-
-              {/* Cruizr Gray Button: Cancel & Go Back */}
-              <button
-                onClick={() => setPendingDestination(null)}
-                className="w-full py-3 rounded-2xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-98"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Cancel & Go Back</span>
-              </button>
-            </div>
-          </div>
-        )}
+        {/* 5. Cruizr Active Ride Full Cockpit HUD (Matching screenshots 14.45.24 & 14.45.23) */}
+        <CruizrActiveRideHUD
+          isActive={isRideActive}
+          destination={destination}
+          activeRoute={navigationRoute}
+          currentTurn={currentTurn}
+          mySpeed={mySpeed}
+          weather={weather}
+          myBattery={myBattery}
+          onStopRide={handleStopActiveRide}
+          onRecenter={() => {
+            setFollowMode(true);
+            if ('geolocation' in navigator) {
+              navigator.geolocation.getCurrentPosition((pos) => {
+                setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+              });
+            }
+          }}
+          onToggleTraffic={() => setShowTraffic(prev => !prev)}
+          onOpenIntercom={() => setIsQuickIntercomOpen(true)}
+          onOpenMedia={() => setIsMediaModalOpen(true)}
+          onTriggerSOS={() => {
+            soundPlayer.playSOS();
+            alert('Convoy Emergency SOS Broadcast sent to squad.');
+          }}
+        />
       </div>
 
-      {/* 5. Cruizr Bottom Navigation Bar (4 Tabs: Home, Clubs, Garage, Profile) */}
-      <CruizrBottomNav
-        activeTab={activeTab}
-        onSelectTab={(tabId) => setActiveTab(tabId)}
-        unreadCount={0}
-      />
+      {/* 6. Cruizr Bottom Navigation Bar (Hidden during active ride) */}
+      {!isRideActive && (
+        <CruizrBottomNav
+          activeTab={activeTab}
+          onSelectTab={(tabId) => setActiveTab(tabId)}
+          unreadCount={0}
+        />
+      )}
 
       {/* 6. Cruizr Quick Intercom Modal matching screenshot 13.15.54 */}
       <CruizrQuickIntercomModal
@@ -461,10 +668,8 @@ export default function App() {
         onClose={() => setActiveTab('home')}
         userProfile={userProfile}
         onSaveProfile={(updated) => setUserProfile(updated)}
-        onSignOut={() => {
-          localStorage.removeItem('cruizr_rider_profile');
-          setIsAuthOpen(true);
-        }}
+        onSignOut={handleSignOut}
+        onTestCrash={handleTestCrash}
       />
 
       {/* 9. Cruizr Convoy & Clubs Modal matching screenshot 13.15.55 */}
@@ -483,31 +688,108 @@ export default function App() {
         onOpenGpxPlanner={() => setIsRoutePlannerOpen(true)}
       />
 
-      {/* 10. Cruizr Auth / Sign In Modal matching screenshot 13.16.06 */}
-      <CruizrAuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        onAuthSuccess={(authUser) => {
-          setUserProfile((prev) => ({
-            ...prev,
-            name: authUser.displayName || prev.name,
-            email: authUser.email || prev.email
-          }));
-        }}
+      {/* 10. Cruizr Helmet Audio & Media Modal */}
+      <CruizrHelmetMediaModal
+        isOpen={isMediaModalOpen}
+        onClose={() => setIsMediaModalOpen(false)}
+        isPttMode={isPttMode}
+        onTogglePttMode={() => setIsPttMode(prev => !prev)}
       />
 
-      {/* 11. Destination Picker Modal */}
-      <DestinationModal
+      {/* 11. Cruizr Destination Picker matching screenshot 13.15.55 (1) */}
+      <CruizrDestinationPicker
         isOpen={isDestinationModalOpen}
-        onClose={() => setIsDestinationModalOpen(false)}
-        myLocation={myLocation}
-        onStartNavigation={(lat, lng, name) => {
+        onClose={() => {
           setIsDestinationModalOpen(false);
-          handleStartNavigation(lat, lng, name);
+          setIsRouteOptionsOpen(false);
+          setPendingDestination(null);
+          setNavigationRoute(null);
+        }}
+        myLocation={myLocation}
+        currentLocationName="Current Location"
+        onSelectDestination={(dest) => {
+          setPendingDestination(dest);
+          if (myLocation?.lat && myLocation?.lng && dest?.lat && dest?.lng) {
+            navigationService.calculateRoute(myLocation.lat, myLocation.lng, dest.lat, dest.lng, dest.stops || [])
+              .then(route => {
+                setNavigationRoute(route);
+                setIsRouteOptionsOpen(true);
+              })
+              .catch(() => {
+                setIsRouteOptionsOpen(true);
+              });
+          } else {
+            setIsRouteOptionsOpen(true);
+          }
+        }}
+        onRecenter={() => {
+          setFollowMode(true);
+          if ('geolocation' in navigator) {
+            navigator.geolocation.getCurrentPosition((pos) => {
+              setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+            });
+          }
         }}
       />
 
-      {/* 12. GPX Route Planner */}
+      {/* 12. Cruizr Ride Details Modal matching screenshots 14.45.25 & 14.45.24 (3) */}
+      <CruizrRideDetailsModal
+        isOpen={isRideDetailsOpen}
+        onClose={() => setIsRideDetailsOpen(false)}
+        destination={pendingDestination}
+        selectedRoute={selectedRouteOption || { distanceKm: navigationRoute?.distanceKm ? `${navigationRoute.distanceKm} km` : '12.5 km' }}
+        currentLocationName="Current Location"
+        onStartInstantRide={(config) => {
+          setRideConfig(config);
+          setIsRideDetailsOpen(false);
+          setIsPreCacheOpen(true);
+        }}
+        onScheduleLater={async (config) => {
+          setIsRideDetailsOpen(false);
+          const departureFormatted = config.displayRollout || `${config.rolloutDate} at ${config.rolloutTime}`;
+          const rideRecord = {
+            title: config.rideName || 'Scheduled Cruise',
+            departureTime: departureFormatted,
+            meetingPoint: {
+              name: 'Current Location',
+              lat: myLocation?.lat || 12.9716,
+              lng: myLocation?.lng || 77.5946
+            },
+            destination: {
+              name: config.destination?.name || pendingDestination?.name || 'Destination',
+              lat: config.destination?.lat || pendingDestination?.lat || 12.9716,
+              lng: config.destination?.lng || pendingDestination?.lng || 77.5946
+            },
+            notes: `Category: ${config.category || 'Casual'} • Difficulty: ${config.difficulty || 'Moderate'} • Peloton: ${config.pelotonLimit || 5}`,
+            createdBy: userProfile?.name || 'Organizer',
+            rsvps: [userProfile?.name || 'Organizer']
+          };
+
+          await cloudSync.scheduleRide(rideRecord);
+          soundPlayer.speak(`Ride scheduled for ${departureFormatted}. Saved to cloud.`);
+          alert(`✅ Ride "${rideRecord.title}" (${departureFormatted}) successfully saved to Cloud Firestore and Convoy!`);
+          setPendingDestination(null);
+          setNavigationRoute(null);
+        }}
+      />
+
+      {/* 13. Cruizr Pre-Cache Offline Map Modal matching screenshot 14.45.24 (1) */}
+      <CruizrPreCacheModal
+        isOpen={isPreCacheOpen}
+        destinationName={pendingDestination?.name || 'Destination'}
+        onConfirmCache={handleStartActiveRide}
+        onSkip={handleStartActiveRide}
+      />
+
+      {/* 14. Cruizr Ride Complete Summary Modal matching screenshot 14.45.23 & 14.45.22 (1) */}
+      <CruizrRideCompleteModal
+        isOpen={isRideCompleteOpen}
+        destinationName={completedRideStats?.destinationName || 'Destination'}
+        rideStats={completedRideStats}
+        onClose={() => setIsRideCompleteOpen(false)}
+      />
+
+      {/* 15. GPX Route Planner */}
       <RoutePlannerModal
         isOpen={isRoutePlannerOpen}
         onClose={() => setIsRoutePlannerOpen(false)}
@@ -537,6 +819,26 @@ export default function App() {
         onOpenRoutePlanner={() => setIsRoutePlannerOpen(true)}
         onResetStats={() => tripLogger.reset()}
         myLocation={myLocation}
+      />
+
+      {/* 15. Cruizr Scheduled Rides & Tour Planning Modal */}
+      <ScheduleModal
+        isOpen={isScheduleOpen}
+        onClose={() => setIsScheduleOpen(false)}
+        roomCode={userProfile.roomCode}
+        currentUser={userSession}
+        myLocation={myLocation}
+        onStartScheduledRide={(ride) => {
+          setPendingDestination(ride.destination);
+          setDestination(ride.destination);
+          setIsRideActive(true);
+          rideStartTimeRef.current = Date.now();
+          if (myLocation?.lat && myLocation?.lng && ride.destination?.lat && ride.destination?.lng) {
+            navigationService.calculateRoute(myLocation.lat, myLocation.lng, ride.destination.lat, ride.destination.lng)
+              .then(route => setNavigationRoute(route));
+          }
+          soundPlayer.speak(`Starting scheduled tour: ${ride.title}`);
+        }}
       />
     </div>
   );

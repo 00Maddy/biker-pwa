@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cruizr-v3';
+const CACHE_NAME = 'cruizr-v4';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon.svg'

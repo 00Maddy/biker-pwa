@@ -16,10 +16,17 @@ export class NavigationService {
     this.onRerouting = null;
   }
 
-  // Calculate route between start and destination
-  async calculateRoute(startLat, startLng, destLat, destLng) {
+  // Calculate route between start, stops, and destination
+  async calculateRoute(startLat, startLng, destLat, destLng, stops = []) {
     try {
-      const url = `${OSRM_URL}/${startLng},${startLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`;
+      const validStops = (stops || []).filter(s => s && s.lat && s.lng);
+      const allPoints = [
+        { lat: startLat, lng: startLng },
+        ...validStops,
+        { lat: destLat, lng: destLng }
+      ];
+      const coordString = allPoints.map(p => `${p.lng},${p.lat}`).join(';');
+      const url = `${OSRM_URL}/${coordString}?overview=full&geometries=geojson&steps=true`;
       const response = await fetch(url);
       if (!response.ok) throw new Error(`Routing HTTP error: ${response.status}`);
       const data = await response.json();
@@ -30,34 +37,45 @@ export class NavigationService {
 
       const route = data.routes[0];
       const coordinates = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-      const distanceKm = (route.distance / 1000).toFixed(1);
-      const durationMins = Math.round(route.duration / 60);
-
+      
+      let totalDistMeters = 0;
+      let totalDurationSecs = 0;
       const steps = [];
-      if (route.legs && route.legs[0]?.steps) {
-        route.legs[0].steps.forEach((s) => {
-          const type = s.maneuver?.type || 'straight';
-          const modifier = s.maneuver?.modifier || '';
-          const name = s.name || 'Unnamed road';
-          const dist = Math.round(s.distance);
-          const loc = s.maneuver?.location ? [s.maneuver.location[1], s.maneuver.location[0]] : null;
 
-          steps.push({
-            type,
-            modifier,
-            name,
-            distance: dist,
-            location: loc,
-            instruction: this.formatInstruction(type, modifier, name)
-          });
+      if (route.legs) {
+        route.legs.forEach((leg) => {
+          totalDistMeters += leg.distance || 0;
+          totalDurationSecs += leg.duration || 0;
+          if (leg.steps) {
+            leg.steps.forEach((s) => {
+              const type = s.maneuver?.type || 'straight';
+              const modifier = s.maneuver?.modifier || '';
+              const name = s.name || 'Unnamed road';
+              const dist = Math.round(s.distance);
+              const loc = s.maneuver?.location ? [s.maneuver.location[1], s.maneuver.location[0]] : null;
+
+              steps.push({
+                type,
+                modifier,
+                name,
+                distance: dist,
+                location: loc,
+                instruction: this.formatInstruction(type, modifier, name)
+              });
+            });
+          }
         });
       }
+
+      const distanceKm = (totalDistMeters / 1000).toFixed(1);
+      const durationMins = Math.round(totalDurationSecs / 60);
 
       this.activeRoute = {
         coordinates,
         distanceKm,
         durationMins,
         steps,
+        stops: validStops,
         destination: { lat: destLat, lng: destLng }
       };
 

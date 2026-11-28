@@ -10,7 +10,8 @@ export default function CruizrProfileModal({
   onClose,
   userProfile,
   onSaveProfile,
-  onSignOut
+  onSignOut,
+  onTestCrash
 }) {
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' or 'settings'
 
@@ -394,6 +395,19 @@ export default function CruizrProfileModal({
                     />
                   </div>
                 </div>
+
+                {onTestCrash && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onTestCrash();
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    <span>⚡ Test Crash Alert (30s Countdown)</span>
+                  </button>
+                )}
               </div>
 
               {/* Card 5: Profile Privacy matching screenshot 13.15.57 */}

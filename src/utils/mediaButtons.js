@@ -21,7 +21,7 @@ export class HeadsetButtonManager {
     this.silentAudio.play().catch(() => {});
 
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: 'MotoSquad Helmet Remote',
+      title: 'CRUIZR Helmet Remote',
       artist: 'Live Squad Radar',
       album: 'Handlebar Intercom'
     });

@@ -114,7 +114,7 @@ export class TripLogger {
     };
   }
 
-  exportGPX(name = 'MotoSquad Ride') {
+  exportGPX(name = 'CRUIZR Ride') {
     if (this.breadcrumbs.length === 0) return null;
     const gpxText = exportToGPX(name, this.breadcrumbs);
     downloadGPXFile(`Ride_${new Date().toISOString().slice(0, 10)}.gpx`, gpxText);
