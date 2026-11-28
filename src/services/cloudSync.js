@@ -12,6 +12,7 @@ import {
   getDocs,
   serverTimestamp
 } from 'firebase/firestore';
+import { getActiveFirebaseConfig } from '../config/firebase';
 
 // Centralized Cloud Sync Service for Multi-Day Trips, Cloud Telemetry, and Archive
 export class CloudSyncService {
@@ -35,12 +36,11 @@ export class CloudSyncService {
     window.addEventListener('online', () => this.flushOfflineQueue());
   }
 
-  // Load Firebase config from localStorage if provided by user
+  // Load Firebase config
   initFromSavedConfig() {
     try {
-      const saved = localStorage.getItem('motosquad_firebase_config');
-      if (saved) {
-        const config = JSON.parse(saved);
+      const config = getActiveFirebaseConfig();
+      if (config && config.apiKey) {
         this.configureFirebase(config);
       }
     } catch (e) {

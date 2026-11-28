@@ -225,8 +225,10 @@ export default function App() {
         setRiders((prev) => {
           const next = new Map(prev);
           cloudRiders.forEach((r, id) => {
-            if (id !== syncService.myPeerId && !next.has(id)) {
+            if (id !== syncService.myPeerId) {
               next.set(id, { ...r, id, isSelf: false });
+              // Auto-connect WebRTC direct mesh for unlimited squad members
+              syncService.connectDirect(id);
             }
           });
           return next;

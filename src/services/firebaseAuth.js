@@ -10,6 +10,7 @@ import {
   updateProfile
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { getActiveFirebaseConfig } from '../config/firebase';
 
 class FirebaseAuthService {
   constructor() {
@@ -32,9 +33,8 @@ class FirebaseAuthService {
 
   initAuth() {
     try {
-      const savedConfig = localStorage.getItem('motosquad_firebase_config');
-      if (savedConfig) {
-        const config = JSON.parse(savedConfig);
+      const config = getActiveFirebaseConfig();
+      if (config && config.apiKey) {
         let app;
         if (getApps().length === 0) {
           app = initializeApp(config);
@@ -215,6 +215,22 @@ class FirebaseAuthService {
       console.error('Email Sign-Up Error:', error);
       throw error;
     }
+  }
+
+  // Instant Demo Rider Sign-In (Zero Firebase Config Required)
+  signInAsDemoUser(displayName = 'Captain Rider', email = 'captain@motosquad.app') {
+    const userData = {
+      uid: 'demo-' + Math.random().toString(36).substring(2, 9),
+      displayName: displayName,
+      email: email,
+      photoURL: null,
+      providerId: 'demo'
+    };
+    this.currentUser = userData;
+    localStorage.setItem('motosquad_auth_user', JSON.stringify(userData));
+    localStorage.setItem('motosquad_name', userData.displayName);
+    this.notifyListeners();
+    return userData;
   }
 
   // Sign Out

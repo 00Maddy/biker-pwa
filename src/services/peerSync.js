@@ -1,8 +1,8 @@
 import Peer from 'peerjs';
 import { VoiceIntercomService } from './voiceIntercom';
 
-// Deterministic Role-Based WebRTC Mesh for 3 Bikers
-const ALL_ROLES = ['leader', 'mid', 'sweep'];
+// Formation Roles for Squads
+const ALL_ROLES = ['leader', 'rider', 'mid', 'sweep', 'marshal', 'scout', 'photo'];
 
 export class PeerSyncService {
   constructor() {
@@ -22,12 +22,13 @@ export class PeerSyncService {
     this.heartbeatTimer = null;
     this.scanTimer = null;
     this.lastLocation = null;
+    this.knownPeers = new Set();
   }
 
   init(roomCode, myInfo, callbacks) {
     this.currentRoom = roomCode.trim().toUpperCase();
     this.myInfo = myInfo;
-    this.myRole = (myInfo.role || 'Leader').toLowerCase();
+    this.myRole = (myInfo.role || 'Rider').toLowerCase();
     this.onRiderUpdate = callbacks.onRiderUpdate;
     this.onSignalReceived = callbacks.onSignalReceived;
     this.onSpeakingChange = callbacks.onSpeakingChange;
@@ -35,8 +36,17 @@ export class PeerSyncService {
     this.onStatusChange = callbacks.onStatusChange;
 
     const sanitizedRoom = this.currentRoom.replace(/[^A-Z0-9_-]/gi, '');
-    // Deterministic Peer ID based on Room and Formation Role
-    this.myPeerId = `moto-${sanitizedRoom}-${this.myRole}`;
+    const cleanName = (myInfo.name || 'rider').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8);
+    
+    // Stable unique session hash per device
+    let sessionHash = sessionStorage.getItem('motosquad_peer_hash');
+    if (!sessionHash) {
+      sessionHash = Math.random().toString(36).substring(2, 6);
+      sessionStorage.setItem('motosquad_peer_hash', sessionHash);
+    }
+
+    // Unique Peer ID allowing unlimited squad members
+    this.myPeerId = `moto-${sanitizedRoom}-${cleanName}-${sessionHash}`;
 
     this.onStatusChange?.('CONNECTING');
 
@@ -98,19 +108,35 @@ export class PeerSyncService {
     });
   }
 
-  // Continuously scans and connects to the other 2 squad roles in the same room
+  // Direct connection to a newly discovered squad peer (discovered via Firestore cloud sync or QR/link)
+  connectDirect(targetPeerId) {
+    if (!targetPeerId || targetPeerId === this.myPeerId) return;
+    this.knownPeers.add(targetPeerId);
+
+    if (!this.peer || this.peer.destroyed) return;
+
+    const existingConn = this.connections.get(targetPeerId);
+    if (!existingConn || !existingConn.open) {
+      try {
+        const conn = this.peer.connect(targetPeerId, { reliable: true });
+        this.setupConnection(conn);
+      } catch (e) {
+        console.warn('connectDirect attempt error:', e);
+      }
+    }
+  }
+
+  // Continuously scans and reconnects to all known squad peers in the room
   startMeshScanner(sanitizedRoom) {
     if (this.scanTimer) clearInterval(this.scanTimer);
 
     const tryConnectOthers = () => {
       if (!this.peer || this.peer.destroyed) return;
 
-      ALL_ROLES.forEach((role) => {
-        if (role !== this.myRole) {
-          const targetPeerId = `moto-${sanitizedRoom}-${role}`;
+      // Reconnect to all discovered squad peers
+      this.knownPeers.forEach((targetPeerId) => {
+        if (targetPeerId !== this.myPeerId) {
           const existingConn = this.connections.get(targetPeerId);
-
-          // If not connected yet or connection closed, attempt connection
           if (!existingConn || !existingConn.open) {
             try {
               const conn = this.peer.connect(targetPeerId, { reliable: true });
@@ -121,7 +147,6 @@ export class PeerSyncService {
       });
     };
 
-    // Scan immediately, then every 3 seconds
     tryConnectOthers();
     this.scanTimer = setInterval(tryConnectOthers, 3000);
   }

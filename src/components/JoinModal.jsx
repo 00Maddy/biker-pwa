@@ -12,8 +12,11 @@ const COLORS = [
 
 const ROLES = [
   { id: 'Leader', label: 'Leader', icon: '👑', desc: 'Front Navigator' },
-  { id: 'Mid', label: 'Mid', icon: '⚡', desc: 'Formation Rider' },
-  { id: 'Sweep', label: 'Sweep', icon: '🛡️', desc: 'Tail / Guard' }
+  { id: 'Rider', label: 'Rider', icon: '⚡', desc: 'Squad Member' },
+  { id: 'Sweep', label: 'Sweep', icon: '🛡️', desc: 'Tail / Rear Guard' },
+  { id: 'Marshal', label: 'Marshal', icon: '🚑', desc: 'Safety & Medic' },
+  { id: 'Scout', label: 'Scout', icon: '🔭', desc: 'Advance Route' },
+  { id: 'Photo', label: 'Photo', icon: '📸', desc: 'Trip Media' }
 ];
 
 export default function JoinModal({ initialRoom, initialRole, onJoin, onOpenAuth }) {
@@ -22,7 +25,7 @@ export default function JoinModal({ initialRoom, initialRole, onJoin, onOpenAuth
     firebaseAuth.currentUser?.displayName || localStorage.getItem('motosquad_name') || ''
   );
   const [role, setRole] = useState(
-    initialRole || localStorage.getItem('motosquad_role') || 'Leader'
+    initialRole || localStorage.getItem('motosquad_role') || 'Rider'
   );
   const [color, setColor] = useState(localStorage.getItem('motosquad_color') || COLORS[0].hex);
   const [room, setRoom] = useState(
@@ -74,15 +77,15 @@ export default function JoinModal({ initialRoom, initialRole, onJoin, onOpenAuth
                 PRO
               </span>
             </div>
-            <p className="text-xs text-gray-400 font-medium">Biker Companion for 3 Friends</p>
+            <p className="text-xs text-gray-400 font-medium">Motorcycle Companion for Riding Squads & Clubs</p>
           </div>
         </div>
 
-        {/* 3-Biker Connection Guide Pill */}
+        {/* Squad Connection Guide Pill */}
         <div className="p-3 mb-4 rounded-2xl bg-slate-900/80 border border-sky-500/30 flex items-start gap-2.5 text-xs text-sky-200 shadow-md">
           <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
           <div className="text-[11px] leading-relaxed">
-            <strong>Easy Squad Connect:</strong> All 3 friends use the <strong>exact same Room Code</strong>. Pick distinct roles (Leader, Mid, Sweep).
+            <strong>Group Squad Connect:</strong> All riders in your group enter the <strong>exact same Room Code</strong>. No rider limit!
           </div>
         </div>
 
@@ -166,7 +169,7 @@ export default function JoinModal({ initialRoom, initialRole, onJoin, onOpenAuth
               <label className="text-[11px] font-black text-gray-400 uppercase tracking-wider">
                 Position in Formation
               </label>
-              <span className="text-[10px] text-amber-400 font-bold">1 per friend</span>
+              <span className="text-[10px] text-emerald-400 font-bold">Pick your role</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {ROLES.map((r) => (
@@ -174,14 +177,14 @@ export default function JoinModal({ initialRoom, initialRole, onJoin, onOpenAuth
                   key={r.id}
                   type="button"
                   onClick={() => setRole(r.id)}
-                  className={`py-3 px-1 rounded-2xl border transition-all text-center flex flex-col items-center justify-center gap-1 ${
+                  className={`py-2.5 px-1 rounded-2xl border transition-all text-center flex flex-col items-center justify-center gap-0.5 ${
                     role === r.id
                       ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-black border-amber-300 shadow-lg neon-glow-amber font-black scale-[1.03]'
                       : 'bg-black/30 text-gray-300 border-white/10 hover:border-white/20'
                   }`}
                 >
                   <span className="text-base">{r.icon}</span>
-                  <span className="text-xs font-black">{r.label}</span>
+                  <span className="text-[11px] font-black">{r.label}</span>
                 </button>
               ))}
             </div>

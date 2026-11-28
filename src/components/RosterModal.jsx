@@ -55,30 +55,21 @@ export default function RosterModal({
             </div>
             <div className="text-right">
               <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                riders.size >= 3 ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-300'
+                riders.size >= 2 ? 'bg-green-500/20 text-green-400' : 'bg-cyan-500/20 text-cyan-300'
               }`}>
-                {riders.size}/3 Connected
+                {riders.size} Active {riders.size === 1 ? 'Rider' : 'Riders'}
               </span>
             </div>
           </div>
 
-          {/* Quick WhatsApp Invite Buttons for the 2 other slots */}
-          <div className="text-[11px] font-bold text-gray-400 mb-2">Send WhatsApp link to friends:</div>
-          <div className="grid grid-cols-2 gap-2">
+          {/* Quick Squad Invite Button (Unlimited Riders) */}
+          <div className="flex gap-2">
             <button
-              onClick={() => handleShareRoleLink('Mid')}
-              className="py-2.5 px-3 rounded-xl bg-[#1E293B] active:bg-[#334155] border border-white/15 text-white font-bold text-xs flex items-center justify-center gap-1.5 btn-tactical"
+              onClick={() => handleShareRoleLink('Rider')}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 active:scale-95 text-black font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
             >
-              {copiedRole === 'Mid' ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Share2 className="w-3.5 h-3.5 text-tactical" />}
-              <span>{copiedRole === 'Mid' ? 'COPIED!' : 'Invite Mid Rider'}</span>
-            </button>
-
-            <button
-              onClick={() => handleShareRoleLink('Sweep')}
-              className="py-2.5 px-3 rounded-xl bg-[#1E293B] active:bg-[#334155] border border-white/15 text-white font-bold text-xs flex items-center justify-center gap-1.5 btn-tactical"
-            >
-              {copiedRole === 'Sweep' ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Share2 className="w-3.5 h-3.5 text-neonblue" />}
-              <span>{copiedRole === 'Sweep' ? 'COPIED!' : 'Invite Sweep Rider'}</span>
+              <Share2 className="w-4 h-4 text-black" />
+              <span>{copiedRole ? 'COPIED SQUAD LINK!' : 'Invite Riders to Squad'}</span>
             </button>
           </div>
         </div>

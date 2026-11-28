@@ -45,20 +45,16 @@ export default function DashboardBar({
       <div
         onClick={onOpenRoster}
         className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border cursor-pointer transition-all duration-300 glass-pill ${
-          riderCount >= 3
+          riderCount >= 2
             ? 'border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.25)]'
-            : riderCount === 2
-            ? 'border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
             : 'border-white/15'
         }`}
       >
         <div className="relative flex items-center justify-center">
           <span
             className={`w-2 h-2 rounded-full ${
-              riderCount >= 3
+              riderCount >= 2
                 ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]'
-                : riderCount === 2
-                ? 'bg-amber-400 shadow-[0_0_8px_#F59E0B] animate-pulse'
                 : 'bg-cyan-400 animate-ping'
             }`}
           />
@@ -70,7 +66,7 @@ export default function DashboardBar({
 
         <div className="flex items-center gap-1 text-xs text-gray-200 font-extrabold pl-1.5 border-l border-white/15">
           <Users className="w-3.5 h-3.5 text-cyan-400" />
-          <span>{riderCount}/3</span>
+          <span>{riderCount} {riderCount === 1 ? 'RIDER' : 'RIDERS'}</span>
         </div>
       </div>
 

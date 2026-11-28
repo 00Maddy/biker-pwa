@@ -1,6 +1,6 @@
 # 🏍️ MotoSquad - Private Biker Companion PWA
 
-A lightweight, high-contrast, handlebar-friendly Progressive Web App designed specifically for group bike trips. Built for 3 friends to stay connected with real-time GPS tracking, relative distance indicators, glove-friendly emergency signals, live WebRTC group voice intercom, Google Maps/Satellite layers, and **hands-free glove solutions**.
+A lightweight, high-contrast, handlebar-friendly Progressive Web App designed specifically for motorcycle group tours and riding clubs. Built for squads of any size (unlimited riders) to stay connected with real-time GPS tracking, relative distance indicators, glove-friendly emergency signals, live WebRTC group voice intercom, Google Maps/Satellite layers, live traffic flow, and **hands-free glove solutions**.
 
 ---
 

@@ -37,9 +37,28 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onOpenCloudC
 
   if (!isOpen) return null;
 
+  const handleDemoSignIn = () => {
+    const demoUser = firebaseAuth.signInAsDemoUser(
+      displayName.trim() || 'Captain Rider',
+      email.trim() || 'rider@motosquad.app'
+    );
+    setSuccessMsg(`Instant profile activated for ${demoUser.displayName}!`);
+    setTimeout(() => {
+      onAuthSuccess?.(demoUser);
+      onClose();
+    }, 700);
+  };
+
   const handleGoogleSignIn = async () => {
     setLoading(true);
     setError(null);
+
+    if (!firebaseAuth.isConfigured) {
+      setLoading(false);
+      setError('Firebase keys not configured yet. Tap "Quick Sign In" below for instant rider access, or configure your free Firebase project.');
+      return;
+    }
+
     try {
       const u = await firebaseAuth.signInWithGoogle();
       setSuccessMsg(`Welcome, ${u.displayName}!`);
@@ -48,11 +67,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onOpenCloudC
         onClose();
       }, 900);
     } catch (err) {
-      if (err.message?.includes('Firebase configuration required')) {
-        setError('Firebase not configured. Please open Cloud Settings to enter your free Firebase credentials.');
-      } else {
-        setError(err.message || 'Failed to sign in with Google');
-      }
+      setError(err.message || 'Failed to sign in with Google');
     } finally {
       setLoading(false);
     }
@@ -63,6 +78,21 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onOpenCloudC
     if (!email.trim() || !password.trim()) return;
     setLoading(true);
     setError(null);
+
+    // If Firebase is not yet configured, automatically create instant local profile
+    if (!firebaseAuth.isConfigured) {
+      const u = firebaseAuth.signInAsDemoUser(
+        displayName.trim() || email.split('@')[0],
+        email.trim()
+      );
+      setSuccessMsg(`Welcome, ${u.displayName}!`);
+      setTimeout(() => {
+        onAuthSuccess?.(u);
+        onClose();
+      }, 700);
+      setLoading(false);
+      return;
+    }
 
     try {
       let u;
@@ -140,18 +170,26 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onOpenCloudC
           <div className="p-3 mb-4 rounded-xl bg-red-500/15 border border-red-500/30 flex items-start gap-2.5 text-xs text-red-200">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
             <div className="flex-1">
-              <span>{error}</span>
-              {error.includes('Firebase not configured') && (
+              <span className="block mb-2">{error}</span>
+              <div className="flex flex-col gap-1.5">
                 <button
+                  type="button"
+                  onClick={handleDemoSignIn}
+                  className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-black text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>⚡ 1-Tap Quick Sign-In (Instant Demo Profile)</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onOpenCloudConfig?.();
                   }}
-                  className="mt-2 block text-amber-300 underline font-bold"
+                  className="text-amber-300 underline font-bold text-[11px] text-left pt-1 cursor-pointer"
                 >
-                  Configure Firebase Now →
+                  ⚙️ Enter Real Firebase Credentials in Settings →
                 </button>
-              )}
+              </div>
             </div>
           </div>
         )}
@@ -242,6 +280,15 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onOpenCloudC
         ) : (
           /* User is NOT Signed In -> Sign In / Sign Up Forms */
           <div>
+            {/* Quick Instant Demo Sign-In */}
+            <button
+              type="button"
+              onClick={handleDemoSignIn}
+              className="w-full py-2.5 px-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-extrabold text-xs flex items-center justify-center gap-2 shadow-md transition-all mb-3 cursor-pointer"
+            >
+              <span>⚡ Quick Sign In (Instant Profile - No Setup)</span>
+            </button>
+
             {/* Primary Google 1-Tap Button */}
             <button
               onClick={handleGoogleSignIn}

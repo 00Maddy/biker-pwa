@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Cloud, CloudUpload, History, Settings, ExternalLink, Check, Copy, X, Download, ShieldCheck, Database } from 'lucide-react';
 import { cloudSync } from '../services/cloudSync';
 import { downloadGPXFile, exportToGPX } from '../utils/gpxParser';
+import { getActiveFirebaseConfig } from '../config/firebase';
 
 export default function CloudModal({ isOpen, onClose, currentTripStats, roomCode }) {
   const [activeTab, setActiveTab] = useState('ARCHIVE');
@@ -18,9 +19,9 @@ export default function CloudModal({ isOpen, onClose, currentTripStats, roomCode
   useEffect(() => {
     if (isOpen) {
       loadTrips();
-      // Load saved config values
+      // Load active config values
       try {
-        const saved = JSON.parse(localStorage.getItem('motosquad_firebase_config') || '{}');
+        const saved = getActiveFirebaseConfig();
         if (saved.apiKey) setApiKey(saved.apiKey);
         if (saved.projectId) setProjectId(saved.projectId);
         if (saved.appId) setAppId(saved.appId);
