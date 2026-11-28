@@ -25,7 +25,7 @@ import { getBatteryStatus } from './utils/battery';
 import { fetchCurrentWeather } from './utils/weather';
 import { HelmetVoiceCommander } from './utils/speechCommands';
 import { HeadsetButtonManager } from './utils/mediaButtons';
-import { AlertCircle, Mic } from 'lucide-react';
+import { AlertCircle, Mic, X } from 'lucide-react';
 
 export default function App() {
   const [userProfile, setUserProfile] = useState(null);
@@ -594,16 +594,33 @@ export default function App() {
         </div>
       )}
 
-      {/* PWA Install Banner */}
+      {/* Modern Floating PWA Install Banner */}
       {installPrompt && (
-        <div className="bg-tactical text-black text-xs font-bold px-4 py-1.5 flex items-center justify-between z-[700]">
-          <span>📲 Install MotoSquad to your home screen</span>
-          <button
-            onClick={handleInstallApp}
-            className="px-2.5 py-1 bg-black text-white rounded-lg text-[10px] uppercase font-black"
-          >
-            Install
-          </button>
+        <div className="absolute top-16 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-[700] glass-panel border border-white/10 rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
+              <span className="text-base">📲</span>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-white tracking-tight leading-tight">Install MotoSquad</p>
+              <p className="text-[10px] text-slate-400 truncate">Offline maps & HUD cockpit</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={handleInstallApp}
+              className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-bold text-xs rounded-xl shadow-md transition-all"
+            >
+              Install
+            </button>
+            <button
+              onClick={() => setInstallPrompt(null)}
+              className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors"
+              title="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

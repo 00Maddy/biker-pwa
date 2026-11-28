@@ -251,7 +251,7 @@ export default function MapComponent({
       const isSpeaking = speakingRiders?.get(id) || false;
       const heading = rider.heading || 0;
       const speed = rider.speed != null ? `${rider.speed} km/h` : '0 km/h';
-      const roleColor = rider.color || (isSelf ? '#00E676' : '#FFB800');
+      const roleColor = rider.color || (isSelf ? '#10B981' : '#38BDF8');
 
       let distanceStr = '';
       if (!isSelf && myLocation?.lat && myLocation?.lng) {
@@ -259,21 +259,19 @@ export default function MapComponent({
         distanceStr = ` • ${formatDistance(dist)}`;
       }
 
-      const speakingClass = isSpeaking ? 'ring-4 ring-emerald-400 shadow-[0_0_25px_#10B981] animate-pulse scale-110' : '';
-      const micIndicator = isSpeaking ? `<span style="color: #10B981; font-size: 13px; margin-left: 2px;">🎙️</span>` : '';
-      const roleIcon = rider.role?.toLowerCase() === 'leader' ? '👑' : rider.role?.toLowerCase() === 'sweep' ? '🛡️' : '⚡';
+      const speakingClass = isSpeaking ? 'ring-2 ring-emerald-400 rim-accent-emerald scale-105' : '';
+      const micIndicator = isSpeaking ? `<span style="color: #10B981; font-size: 11px; margin-left: 2px;">🎙️</span>` : '';
 
       const customHtml = `
         <div class="rider-marker">
-          <div class="rider-marker-pin ${speakingClass}" style="background: radial-gradient(circle, ${roleColor} 35%, #0B0F19 100%); border-color: ${roleColor};">
+          <div class="rider-marker-pin ${speakingClass}" style="background-color: #0F172A; border-color: ${roleColor};">
             <div class="rider-radar-pulse" style="color: ${roleColor};"></div>
-            <span style="transform: rotate(${heading}deg); display: inline-block; font-size: 16px; filter: drop-shadow(0 0 4px #000);">▲</span>
+            <span style="transform: rotate(${heading}deg); display: inline-block; font-size: 13px; color: ${roleColor}; line-height: 1;">▲</span>
           </div>
-          <div class="rider-badge ${isSpeaking ? 'border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.5)]' : ''}">
-            <span>${roleIcon}</span>
-            <span style="color: ${roleColor}; font-weight: 800;">${rider.name || 'Rider'}${micIndicator}</span>
-            <span class="text-amber-400 font-mono">${speed}</span>
-            ${distanceStr ? `<span class="text-gray-400 text-[10px]">${distanceStr}</span>` : ''}
+          <div class="rider-badge">
+            <span style="color: ${roleColor}; font-weight: 700;">${rider.name || 'Rider'}${micIndicator}</span>
+            <span style="color: #94A3B8; font-family: monospace; font-size: 10px;">${speed}</span>
+            ${distanceStr ? `<span style="color: #64748B; font-size: 9px;">${distanceStr}</span>` : ''}
           </div>
         </div>
       `;
@@ -333,41 +331,41 @@ export default function MapComponent({
     <div className="relative w-full h-full flex-1 overflow-hidden">
       <div ref={mapContainerRef} className="w-full h-full" />
 
-      {/* Floating Tactical Map Controls (Right Side) */}
-      <div className="absolute top-4 right-4 z-[500] flex flex-col gap-2.5">
+      {/* Floating Modern Precision Map Controls (Right Side Segmented Dock) */}
+      <div className="absolute top-4 right-3.5 z-[500] flex flex-col glass-panel rounded-2xl overflow-hidden divide-y divide-white/[0.08] shadow-xl border border-white/10">
         {/* Recenter on Self */}
         <button
           onClick={handleCenterSelf}
-          className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+          className={`p-2.5 transition-all flex items-center justify-center ${
             followMode
-              ? 'bg-emerald-400 text-black font-black shadow-[0_0_18px_rgba(16,185,129,0.5)] ring-2 ring-emerald-300'
-              : 'glass-panel text-white hover:text-emerald-400'
+              ? 'bg-emerald-500/20 text-emerald-400'
+              : 'text-slate-300 hover:text-white hover:bg-white/5'
           }`}
           title="Center on My Bike"
         >
-          <Locate className="w-5 h-5" />
+          <Locate className="w-4 h-4" />
         </button>
 
         {/* Fit Squad & Route on Map */}
         <button
           onClick={handleFitAll}
-          className="p-3 rounded-2xl shadow-xl glass-panel text-amber-400 hover:text-amber-300 transition-all btn-tactical"
+          className="p-2.5 transition-all text-slate-300 hover:text-white hover:bg-white/5 flex items-center justify-center"
           title="Fit Squad & Route on Map"
         >
-          <Users className="w-5 h-5" />
+          <Users className="w-4 h-4" />
         </button>
 
         {/* Set Destination & Turn-by-Turn Navigation */}
         <button
           onClick={onOpenDestinationModal}
-          className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+          className={`p-2.5 transition-all flex items-center justify-center ${
             destination
-              ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-black shadow-[0_0_18px_rgba(6,182,212,0.6)] font-black'
-              : 'glass-panel text-amber-400 hover:text-amber-300'
+              ? 'bg-sky-500/20 text-sky-400'
+              : 'text-slate-300 hover:text-white hover:bg-white/5'
           }`}
           title="Set Destination & Turn-by-Turn Navigation"
         >
-          <Navigation className="w-5 h-5" />
+          <Navigation className="w-4 h-4" />
         </button>
 
         {/* Live Traffic Flow Toggle */}
@@ -377,51 +375,51 @@ export default function MapComponent({
             setShowTraffic(next);
             localStorage.setItem('motosquad_show_traffic', String(next));
           }}
-          className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+          className={`p-2.5 transition-all flex items-center justify-center ${
             showTraffic
-              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.3)] ring-1 ring-emerald-400'
-              : 'glass-panel text-gray-400 hover:text-white'
+              ? 'bg-amber-500/20 text-amber-400'
+              : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
-          title={showTraffic ? 'Live Traffic: ACTIVE (Tap to hide)' : 'Live Traffic: OFF (Tap to show)'}
+          title={showTraffic ? 'Live Traffic: ACTIVE' : 'Live Traffic: OFF'}
         >
-          <span className="text-base leading-none">🚦</span>
+          <Car className="w-4 h-4" />
         </button>
 
         {/* High-Definition Map Layer Selector Toggle */}
         <div className="relative">
           <button
             onClick={() => setShowLayerMenu(!showLayerMenu)}
-            className={`p-3 rounded-2xl shadow-xl transition-all btn-tactical ${
+            className={`p-2.5 transition-all flex items-center justify-center w-full ${
               showLayerMenu
-                ? 'bg-amber-400 text-black shadow-[0_0_15px_rgba(245,158,11,0.5)]'
-                : 'glass-panel text-cyan-400 hover:text-cyan-300'
+                ? 'bg-white/15 text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/5'
             }`}
-            title="Switch Map Layers (Google Roads, Satellite, Terrain, Dark)"
+            title="Switch Map Style"
           >
-            <Layers className="w-5 h-5" />
+            <Layers className="w-4 h-4" />
           </button>
 
           {/* Layer Menu Popup */}
           {showLayerMenu && (
-            <div className="absolute top-0 right-14 glass-panel rounded-3xl p-2.5 w-52 shadow-2xl space-y-1.5 animate-in fade-in slide-in-from-right-3">
-              <div className="text-[10px] font-black uppercase tracking-wider text-gray-400 px-2 py-1">
-                Map Layer
+            <div className="absolute top-0 right-14 glass-panel rounded-2xl p-2 w-48 shadow-2xl space-y-1 animate-in fade-in slide-in-from-right-3">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 py-1">
+                Map Style
               </div>
               {MAP_STYLES.map((style) => (
                 <button
                   key={style.id}
                   onClick={() => switchMapStyle(style.id)}
-                  className={`w-full px-3 py-2.5 rounded-2xl text-left text-xs font-black flex items-center justify-between transition-all ${
+                  className={`w-full px-2.5 py-2 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-all ${
                     selectedStyleId === style.id
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-black shadow-md'
-                      : 'text-gray-200 hover:bg-white/10'
+                      ? 'bg-white/15 text-white'
+                      : 'text-slate-300 hover:bg-white/5'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <span className="text-base">{style.icon}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm">{style.icon}</span>
                     <span>{style.name}</span>
                   </span>
-                  {selectedStyleId === style.id && <Check className="w-4 h-4 font-black" />}
+                  {selectedStyleId === style.id && <Check className="w-3.5 h-3.5 text-emerald-400 font-bold" />}
                 </button>
               ))}
             </div>

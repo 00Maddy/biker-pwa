@@ -9,147 +9,164 @@ html, body, #root {
   width: 100%;
   margin: 0;
   padding: 0;
-  background-color: #060911;
-  color: #f1f5f9;
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, Roboto, sans-serif;
+  background-color: #070B14;
+  color: #F8FAFC;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Glassmorphism Classes */
+/* Enterprise Glassmorphism Design System */
 .glass-panel {
-  background: rgba(13, 19, 34, 0.82);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 30px 0 rgba(0, 0, 0, 0.45);
+  background: rgba(13, 19, 33, 0.78);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
 .glass-pill {
-  background: rgba(22, 31, 52, 0.75);
+  background: rgba(22, 30, 49, 0.72);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 .glass-button {
-  background: rgba(30, 41, 67, 0.65);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(30, 41, 65, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-button:active {
-  transform: scale(0.95);
-  background: rgba(45, 62, 98, 0.85);
+  transform: scale(0.96);
+  background: rgba(45, 62, 98, 0.8);
 }
 
-/* Glow Highlights */
-.neon-glow-green {
-  box-shadow: 0 0 20px 2px rgba(16, 185, 129, 0.45);
+/* Subtle, refined accent rim highlights (No harsh neon glare) */
+.rim-accent-emerald {
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35), 0 4px 16px rgba(16, 185, 129, 0.18);
 }
 
-.neon-glow-amber {
-  box-shadow: 0 0 20px 2px rgba(245, 158, 11, 0.45);
+.rim-accent-cyan {
+  box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35), 0 4px 16px rgba(6, 182, 212, 0.18);
 }
 
-.neon-glow-red {
-  box-shadow: 0 0 25px 4px rgba(239, 68, 68, 0.55);
+.rim-accent-amber {
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 4px 16px rgba(245, 158, 11, 0.18);
 }
 
-.neon-glow-cyan {
-  box-shadow: 0 0 20px 2px rgba(6, 182, 212, 0.45);
+.rim-accent-red {
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45), 0 4px 20px rgba(239, 68, 68, 0.25);
 }
 
-/* Leaflet Container Styling */
+/* Leaflet Container */
 .leaflet-container {
   height: 100%;
   width: 100%;
-  background-color: #060911 !important;
+  background-color: #070B14 !important;
 }
 
-/* Custom Animated Rider Markers */
+/* Precision Enterprise Rider Puck */
 .rider-marker {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   transition: transform 0.2s ease-out;
+  cursor: pointer;
 }
 
 .rider-marker-pin {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
   color: #fff;
-  border: 2.5px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(15, 23, 42, 0.6);
   position: relative;
+  background-size: cover;
 }
 
 .rider-radar-pulse {
   position: absolute;
-  inset: -8px;
+  inset: -6px;
   border-radius: 50%;
-  border: 2px solid currentColor;
-  opacity: 0.6;
-  animation: radarPing 2.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+  border: 1.5px solid currentColor;
+  opacity: 0.5;
+  animation: radarPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 @keyframes radarPing {
   0% {
-    transform: scale(0.85);
-    opacity: 0.8;
+    transform: scale(0.9);
+    opacity: 0.7;
   }
   75%, 100% {
-    transform: scale(1.6);
+    transform: scale(1.65);
     opacity: 0;
   }
 }
 
 .rider-badge {
-  background: rgba(8, 12, 22, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 3px 10px;
+  background: rgba(11, 17, 30, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #F1F5F9;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 2.5px 8px;
   border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  margin-top: 5px;
-  box-shadow: 0 6px 15px rgba(0,0,0,0.5);
+  margin-top: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
-/* Equalizer Bars Animation */
+/* Audio Equalizer Bars */
 @keyframes barBounce {
-  0%, 100% { height: 4px; }
-  50% { height: 16px; }
+  0%, 100% { height: 3px; }
+  50% { height: 14px; }
 }
 
-.eq-bar-1 { animation: barBounce 0.6s ease-in-out infinite; }
-.eq-bar-2 { animation: barBounce 0.8s ease-in-out infinite 0.2s; }
-.eq-bar-3 { animation: barBounce 0.5s ease-in-out infinite 0.4s; }
+.eq-bar-1 { animation: barBounce 0.55s ease-in-out infinite; }
+.eq-bar-2 { animation: barBounce 0.75s ease-in-out infinite 0.15s; }
+.eq-bar-3 { animation: barBounce 0.5s ease-in-out infinite 0.35s; }
 
-/* Glove tactical button clicks */
+/* Tactile button interaction */
+.btn-tactical {
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
+}
+
 .btn-tactical:active {
   transform: scale(0.96);
-  filter: brightness(1.15);
+  filter: brightness(1.1);
 }
 
-/* Smooth modal slide-up animation */
+/* Hide scrollbars cleanly */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth modal drawer animation */
 @keyframes slideUpDrawer {
   from {
     transform: translateY(100%);
@@ -162,5 +179,5 @@ html, body, #root {
 }
 
 .animate-drawer {
-  animation: slideUpDrawer 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideUpDrawer 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
