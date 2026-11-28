@@ -1,12 +1,12 @@
-const CACHE_NAME = 'motosquad-v2';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'cruizr-v3';
+const STATIC_ASSETS = [
   './manifest.json',
   './icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
   self.skipWaiting();
 });
@@ -16,7 +16,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME && key !== 'motosquad-tiles') {
+          if (key !== CACHE_NAME && key !== 'cruizr-tiles') {
             return caches.delete(key);
           }
         })
@@ -27,7 +27,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Network-first for HTML navigation requests (ensures users always get latest deploy)
+  const url = new URL(event.request.url);
+
+  // Network-first for navigation requests (HTML)
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => caches.match('./index.html'))
@@ -35,10 +37,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Never cache JS or CSS chunks with service worker (Vite handles cache busting with hashes)
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
   // Stale-while-revalidate for map tiles
-  if (event.request.url.includes('tile.openstreetmap.org')) {
+  if (url.hostname.includes('tile.openstreetmap.org')) {
     event.respondWith(
-      caches.open('motosquad-tiles').then((cache) => {
+      caches.open('cruizr-tiles').then((cache) => {
         return cache.match(event.request).then((response) => {
           return (
             response ||
@@ -55,7 +63,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static icons / manifest, network fallback
+  // Fallback for static assets
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html, body, #root {
@@ -9,9 +9,9 @@ html, body, #root {
   width: 100%;
   margin: 0;
   padding: 0;
-  background-color: #070B14;
-  color: #F8FAFC;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+  background-color: #F8FAFC;
+  color: #0F172A;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -19,165 +19,120 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Enterprise Glassmorphism Design System */
-.glass-panel {
-  background: rgba(13, 19, 33, 0.78);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+/* Cruizr Card & Elevation System */
+.cruizr-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 1.5rem;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
 }
 
-.glass-pill {
-  background: rgba(22, 30, 49, 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+.cruizr-pill {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 9999px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
-.glass-button {
-  background: rgba(30, 41, 65, 0.55);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+.cruizr-button-primary {
+  background-color: #FF5722;
+  color: #FFFFFF;
+  font-weight: 700;
+  border-radius: 1rem;
+  transition: all 0.15s ease-in-out;
+  box-shadow: 0 4px 14px rgba(255, 87, 34, 0.35);
 }
 
-.glass-button:active {
-  transform: scale(0.96);
-  background: rgba(45, 62, 98, 0.8);
+.cruizr-button-primary:hover {
+  background-color: #F4511E;
 }
 
-/* Subtle, refined accent rim highlights (No harsh neon glare) */
-.rim-accent-emerald {
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35), 0 4px 16px rgba(16, 185, 129, 0.18);
+.cruizr-button-primary:active {
+  transform: scale(0.98);
+  background-color: #E64A19;
 }
 
-.rim-accent-cyan {
-  box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35), 0 4px 16px rgba(6, 182, 212, 0.18);
+.cruizr-button-secondary {
+  background-color: #F1F5F9;
+  color: #334155;
+  font-weight: 600;
+  border-radius: 1rem;
+  transition: all 0.15s ease-in-out;
 }
 
-.rim-accent-amber {
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 4px 16px rgba(245, 158, 11, 0.18);
+.cruizr-button-secondary:active {
+  transform: scale(0.98);
+  background-color: #E2E8F0;
 }
 
-.rim-accent-red {
-  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45), 0 4px 20px rgba(239, 68, 68, 0.25);
+/* Cruizr Map Location Puck (Blue Radar Pulse) */
+.cruizr-puck {
+  position: relative;
+  width: 24px;
+  height: 24px;
+}
+
+.cruizr-puck-core {
+  width: 16px;
+  height: 16px;
+  background-color: #0284C7;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.cruizr-puck-pulse {
+  width: 44px;
+  height: 44px;
+  background-color: rgba(2, 132, 199, 0.25);
+  border: 1px solid rgba(2, 132, 199, 0.45);
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: cruizr-pulse 2s infinite ease-out;
+  z-index: 1;
+}
+
+@keyframes cruizr-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.6);
+    opacity: 0;
+  }
 }
 
 /* Leaflet Container */
 .leaflet-container {
   height: 100%;
   width: 100%;
-  background-color: #070B14 !important;
+  background-color: #EBF0F5 !important;
 }
 
-/* Precision Enterprise Rider Puck */
-.rider-marker {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transition: transform 0.2s ease-out;
-  cursor: pointer;
+/* Custom Scrollbar for Cruizr Bottom Sheets */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-.rider-marker-pin {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  color: #fff;
-  border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(15, 23, 42, 0.6);
-  position: relative;
-  background-size: cover;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.rider-radar-pulse {
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  border: 1.5px solid currentColor;
-  opacity: 0.5;
-  animation: radarPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-@keyframes radarPing {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.7;
-  }
-  75%, 100% {
-    transform: scale(1.65);
-    opacity: 0;
-  }
-}
-
-.rider-badge {
-  background: rgba(11, 17, 30, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #F1F5F9;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 2.5px 8px;
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
   border-radius: 9999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  margin-top: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
 
-/* Audio Equalizer Bars */
-@keyframes barBounce {
-  0%, 100% { height: 3px; }
-  50% { height: 14px; }
-}
-
-.eq-bar-1 { animation: barBounce 0.55s ease-in-out infinite; }
-.eq-bar-2 { animation: barBounce 0.75s ease-in-out infinite 0.15s; }
-.eq-bar-3 { animation: barBounce 0.5s ease-in-out infinite 0.35s; }
-
-/* Tactile button interaction */
-.btn-tactical {
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
-}
-
-.btn-tactical:active {
-  transform: scale(0.96);
-  filter: brightness(1.1);
-}
-
-/* Hide scrollbars cleanly */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Smooth modal drawer animation */
-@keyframes slideUpDrawer {
-  from {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.animate-drawer {
-  animation: slideUpDrawer 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
 }
