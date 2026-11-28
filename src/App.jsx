@@ -16,11 +16,13 @@ import CruizrRideDetailsModal from './components/CruizrRideDetailsModal';
 import CruizrPreCacheModal from './components/CruizrPreCacheModal';
 import CruizrActiveRideHUD from './components/CruizrActiveRideHUD';
 import CruizrRideCompleteModal from './components/CruizrRideCompleteModal';
+import CruizrRideRecoveryBanner from './components/CruizrRideRecoveryBanner';
 import CruizrHomeRideSheet from './components/CruizrHomeRideSheet';
 import CrashModal from './components/CrashModal';
 import RoutePlannerModal from './components/RoutePlannerModal';
 import TripStatsModal from './components/TripStatsModal';
 import ScheduleModal from './components/ScheduleModal';
+import CruizrTripPlannerModal from './components/CruizrTripPlannerModal';
 
 import { CrashDetector } from './utils/crashDetection';
 import { PeerSyncService } from './services/peerSync';
@@ -109,6 +111,7 @@ export default function App() {
   const [isTripStatsOpen, setIsTripStatsOpen] = useState(false);
   const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [isTripPlannerOpen, setIsTripPlannerOpen] = useState(false);
   const [gpxRoute, setGpxRoute] = useState(null);
   // Cruizr Start a Ride Multi-Step Flow States
   const [isRouteOptionsOpen, setIsRouteOptionsOpen] = useState(false);
@@ -120,6 +123,15 @@ export default function App() {
   const [isRideCompleteOpen, setIsRideCompleteOpen] = useState(false);
   const [completedRideStats, setCompletedRideStats] = useState(null);
   const rideStartTimeRef = useRef(null);
+
+  // Active Ride Crash/Refresh Recovery State (Persisted in localStorage)
+  const [recoveredRide, setRecoveredRide] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cruizr_active_ride');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
 
   // Crash Detection
   const [isCrashModalOpen, setIsCrashModalOpen] = useState(false);
@@ -369,6 +381,41 @@ export default function App() {
     }
   }, [userSession, userProfile.roomCode]);
 
+  // Handle Browser Visibility & Tab Close (Preserves Active Ride & GPS Recovery)
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (isRideActive && destination) {
+        try {
+          const activePacket = {
+            rideId: `CRZ-${rideStartTimeRef.current || Date.now()}`,
+            destination,
+            startTime: rideStartTimeRef.current || Date.now(),
+            lastSavedTime: Date.now()
+          };
+          localStorage.setItem('cruizr_active_ride', JSON.stringify(activePacket));
+        } catch (e) {}
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && isRideActive) {
+        // Re-ping GPS accurately when rider switches back to browser tab
+        if ('geolocation' in navigator) {
+          navigator.geolocation.getCurrentPosition((pos) => {
+            setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          }, null, { enableHighAccuracy: true });
+        }
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isRideActive, destination]);
+
   // Separation alert
   const checkSeparation = (allRiders) => {
     if (!myLocation?.lat) return;
@@ -395,15 +442,29 @@ export default function App() {
     }
   };
 
-  // Handle start of active ride
+  // Handle start of active ride with instant localStorage persistence
   const handleStartActiveRide = () => {
     setIsPreCacheOpen(false);
     if (!pendingDestination) return;
 
+    const startTime = Date.now();
     setDestination(pendingDestination);
     setIsRideActive(true);
-    rideStartTimeRef.current = Date.now();
+    rideStartTimeRef.current = startTime;
     tripLogger.startTrip();
+
+    // Persist active ride to localStorage so closing browser never loses the ride
+    try {
+      const activePacket = {
+        rideId: `CRZ-${startTime}`,
+        destination: pendingDestination,
+        startTime,
+        config: rideConfig || null
+      };
+      localStorage.setItem('cruizr_active_ride', JSON.stringify(activePacket));
+    } catch (e) {
+      console.warn('Ride persistence note:', e);
+    }
 
     soundPlayer.speak(`Starting ride to ${pendingDestination.name}. Let's cruise!`);
   };
@@ -419,8 +480,14 @@ export default function App() {
       distanceKm: navigationRoute?.distanceKm || '12.5',
       durationStr: `${h}:${m}:${s}`,
       topSpeedKmh: Math.max(Math.round(mySpeed), 84),
-      elevationM: 320
+      elevationM: 320,
+      destinationName: destination?.name || 'Your Destination'
     };
+
+    // Clean up active persisted ride session
+    try {
+      localStorage.removeItem('cruizr_active_ride');
+    } catch (e) {}
 
     navigationService.stopNavigation();
     setIsRideActive(false);
@@ -430,6 +497,43 @@ export default function App() {
     setCompletedRideStats(finalStats);
     setIsRideCompleteOpen(true);
     soundPlayer.speak('Ride completed. Great job!');
+  };
+
+  // Resume a recovered ride when reopening browser
+  const handleResumeRecoveredRide = async () => {
+    if (!recoveredRide || !recoveredRide.destination) return;
+    const target = recoveredRide.destination;
+    setDestination(target);
+    setIsRideActive(true);
+    rideStartTimeRef.current = recoveredRide.startTime || Date.now();
+    setRecoveredRide(null);
+
+    // Immediately recalculate route from live GPS position
+    if (myLocation?.lat && myLocation?.lng && target.lat && target.lng) {
+      try {
+        const route = await navigationService.calculateRoute(
+          myLocation.lat,
+          myLocation.lng,
+          target.lat,
+          target.lng,
+          target.stops || []
+        );
+        setNavigationRoute(route);
+      } catch (e) {
+        console.warn('Recovered route calc err:', e);
+      }
+    }
+
+    soundPlayer.speak(`Resuming ride to ${target.name}. Welcome back!`);
+  };
+
+  // Discard a recovered ride session
+  const handleDiscardRecoveredRide = () => {
+    try {
+      localStorage.removeItem('cruizr_active_ride');
+    } catch (e) {}
+    setRecoveredRide(null);
+    soundPlayer.speak('Previous ride session discarded.');
   };
 
   // Start Navigation to Destination with Optional Stops
@@ -498,6 +602,13 @@ export default function App() {
   // ONCE AUTHENTICATED: ENTER CRUIZR COCKPIT
   return (
     <div className="relative h-screen w-screen bg-[#F8FAFC] flex flex-col overflow-hidden font-sans select-none text-slate-900">
+      {/* 0. Active Ride Recovery Alert (Triggers if browser was closed or reloaded mid-ride) */}
+      <CruizrRideRecoveryBanner
+        savedRide={recoveredRide}
+        onResume={handleResumeRecoveredRide}
+        onDiscard={handleDiscardRecoveredRide}
+      />
+
       {/* 1. Cruizr Top Header Telemetry & 'Where to?' Search Pill (Hidden when active ride) */}
       {!isRideActive && (
         <CruizrHeaderHUD
@@ -595,6 +706,7 @@ export default function App() {
             }}
             onOpenDestination={() => setIsDestinationModalOpen(true)}
             onOpenSchedule={() => setIsScheduleOpen(true)}
+            onOpenTripPlanner={() => setIsTripPlannerOpen(true)}
           />
         ) : null}
 
@@ -686,6 +798,7 @@ export default function App() {
           setUserProfile((prev) => ({ ...prev, roomCode: newCode }));
         }}
         onOpenGpxPlanner={() => setIsRoutePlannerOpen(true)}
+        onOpenTripPlanner={() => setIsTripPlannerOpen(true)}
       />
 
       {/* 10. Cruizr Helmet Audio & Media Modal */}
@@ -828,6 +941,7 @@ export default function App() {
         roomCode={userProfile.roomCode}
         currentUser={userSession}
         myLocation={myLocation}
+        onOpenTripPlanner={() => setIsTripPlannerOpen(true)}
         onStartScheduledRide={(ride) => {
           setPendingDestination(ride.destination);
           setDestination(ride.destination);
@@ -838,6 +952,37 @@ export default function App() {
               .then(route => setNavigationRoute(route));
           }
           soundPlayer.speak(`Starting scheduled tour: ${ride.title}`);
+        }}
+      />
+
+      {/* 16. Cruizr Motorcycle Trip Planner (Multi-day, Waypoints, Fuel Guard, Elevation & T-CLOCS) */}
+      <CruizrTripPlannerModal
+        isOpen={isTripPlannerOpen}
+        onClose={() => setIsTripPlannerOpen(false)}
+        myLocation={myLocation}
+        onApplyTripToNavigation={async (tripInfo) => {
+          if (tripInfo?.destination) {
+            setPendingDestination(tripInfo.destination);
+            setDestination(tripInfo.destination);
+            try {
+              const route = await navigationService.calculateRoute(
+                myLocation.lat,
+                myLocation.lng,
+                tripInfo.destination.lat,
+                tripInfo.destination.lng,
+                tripInfo.stops || []
+              );
+              setNavigationRoute(route);
+              soundPlayer.speak(`Loaded ${tripInfo.title}. Route calculated.`);
+            } catch (err) {
+              console.warn('Navigation calculateRoute error for trip:', err);
+            }
+          }
+        }}
+        onStartActiveRide={(rideInfo) => {
+          setIsRideActive(true);
+          rideStartTimeRef.current = Date.now();
+          soundPlayer.speak(`Launching active tour: ${rideInfo.name}`);
         }}
       />
     </div>

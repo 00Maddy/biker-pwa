@@ -13,6 +13,7 @@ export default function CruizrConvoyModal({
   userProfile,
   onJoinRoom,
   onOpenGpxPlanner,
+  onOpenTripPlanner,
   separationDistance,
   setSeparationDistance
 }) {
@@ -241,7 +242,21 @@ export default function CruizrConvoyModal({
                 )}
               </div>
 
-              {/* Route Planner & GPX Button */}
+              {/* Tour & Route Planner Buttons */}
+              <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">Multi-Day Tour Itinerary</h4>
+                  <p className="text-[10px] text-slate-500">Plan multi-day legs, fuel stops & T-CLOCS</p>
+                </div>
+                <button
+                  onClick={onOpenTripPlanner}
+                  className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-[#FF5722] to-amber-500 text-white text-xs font-bold transition shadow-sm active:scale-95"
+                >
+                  Plan Tour
+                </button>
+              </div>
+
+              {/* GPX Button */}
               <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900">GPX Route & Waypoints</h4>

@@ -24,7 +24,8 @@ export default function ScheduleModal({
   roomCode,
   currentUser,
   myLocation,
-  onStartScheduledRide
+  onStartScheduledRide,
+  onOpenTripPlanner
 }) {
   const [tab, setTab] = useState('LIST'); // 'LIST' or 'CREATE'
   const [rides, setRides] = useState([]);
@@ -174,6 +175,28 @@ export default function ScheduleModal({
           <div className="p-3 mb-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
+          </div>
+        )}
+
+        {/* Dedicated Multi-Day Tour Planner CTA Banner */}
+        {onOpenTripPlanner && (
+          <div className="p-3 mb-4 rounded-2xl bg-gradient-to-r from-orange-500/20 via-amber-500/15 to-transparent border border-orange-500/30 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Compass className="w-5 h-5 text-[#FF5722] animate-pulse shrink-0" />
+              <div>
+                <h4 className="text-xs font-bold text-white">Advanced Motorcycle Tour Planner</h4>
+                <p className="text-[10px] text-gray-300">Multi-day legs, fuel alerts, T-CLOCS & hairpins</p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                onClose();
+                onOpenTripPlanner();
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#FF5722] hover:bg-[#F4511E] text-white text-[11px] font-black whitespace-nowrap shadow-md active:scale-95 transition"
+            >
+              Open Planner
+            </button>
           </div>
         )}
 

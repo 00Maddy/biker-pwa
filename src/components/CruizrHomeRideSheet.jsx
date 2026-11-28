@@ -6,7 +6,8 @@ export default function CruizrHomeRideSheet({
   onJoinFriends,
   onSoloRide,
   onOpenDestination,
-  onOpenSchedule
+  onOpenSchedule,
+  onOpenTripPlanner
 }) {
   return (
     <div className="absolute bottom-14 sm:bottom-16 left-0 right-0 z-[500] px-3 pb-2 flex flex-col items-center pointer-events-none">
@@ -62,20 +63,14 @@ export default function CruizrHomeRideSheet({
           </div>
         </div>
 
-        {/* Row 2: Filter Pills matching screenshot 13.16.04 */}
+        {/* Row 2: Filter & Action Pills matching Cruizr UI */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <button 
-            onClick={onOpenDestination}
-            className="px-3 py-1 rounded-full bg-orange-500 text-white text-[11px] font-bold shadow-sm whitespace-nowrap"
+            onClick={onOpenTripPlanner}
+            className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF5722] to-amber-500 text-white text-[11px] font-black flex items-center gap-1 shadow-sm whitespace-nowrap cursor-pointer hover:opacity-95 active:scale-95 transition"
           >
-            All Rides
-          </button>
-          <button 
-            onClick={onOpenDestination}
-            className="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
-          >
-            <MapPin className="w-3 h-3 text-slate-500" />
-            <span>Near Me</span>
+            <Compass className="w-3.5 h-3.5 text-white animate-pulse" />
+            <span>Trip Planner</span>
           </button>
           <button 
             onClick={onOpenSchedule}
@@ -83,6 +78,13 @@ export default function CruizrHomeRideSheet({
           >
             <Calendar className="w-3 h-3 text-[#FF5722]" />
             <span>Scheduled Tours</span>
+          </button>
+          <button 
+            onClick={onOpenDestination}
+            className="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
+          >
+            <MapPin className="w-3 h-3 text-slate-500" />
+            <span>Destinations</span>
           </button>
         </div>
       </div>

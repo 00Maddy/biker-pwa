@@ -318,6 +318,106 @@ export class CloudSyncService {
     }
   }
 
+  // Save a Multi-Day Trip / Tour Plan to Cloud & Local Storage
+  async saveTripPlan(plan) {
+    if (!plan || !plan.title) return { success: false, error: 'Invalid trip plan' };
+
+    const planData = {
+      ...plan,
+      updatedAt: Date.now(),
+      createdAt: plan.createdAt || Date.now(),
+      roomCode: this.roomCode || 'CRZ-DEFAULT'
+    };
+
+    // 1. Save locally
+    const localPlans = JSON.parse(localStorage.getItem('cruizr_trip_plans') || '[]');
+    const existingIdx = localPlans.findIndex((p) => p.id === plan.id);
+    if (existingIdx >= 0) {
+      localPlans[existingIdx] = planData;
+    } else {
+      localPlans.unshift(planData);
+    }
+    localStorage.setItem('cruizr_trip_plans', JSON.stringify(localPlans));
+
+    // 2. Sync to Firestore if configured
+    if (this.isConfigured && this.db) {
+      try {
+        const collectionPath = this.roomCode 
+          ? collection(this.db, 'rooms', this.roomCode, 'tripPlans')
+          : collection(this.db, 'tripPlans');
+
+        if (plan.id && !plan.id.startsWith('local-')) {
+          const docRef = doc(collectionPath, plan.id);
+          await setDoc(docRef, planData, { merge: true });
+          return { success: true, id: plan.id };
+        } else {
+          const docRef = await addDoc(collectionPath, planData);
+          planData.id = docRef.id;
+          // update local copy with firestore ID
+          localStorage.setItem('cruizr_trip_plans', JSON.stringify(localPlans));
+          return { success: true, id: docRef.id };
+        }
+      } catch (err) {
+        console.warn('Cloud saveTripPlan error:', err);
+      }
+    }
+    return { success: true, id: plan.id || 'local-' + Date.now() };
+  }
+
+  // Fetch all Saved Trip Plans (Cloud + Local)
+  async fetchTripPlans() {
+    const localPlans = JSON.parse(localStorage.getItem('cruizr_trip_plans') || '[]');
+
+    if (!this.isConfigured || !this.db) {
+      return localPlans;
+    }
+
+    try {
+      const collectionPath = this.roomCode 
+        ? collection(this.db, 'rooms', this.roomCode, 'tripPlans')
+        : collection(this.db, 'tripPlans');
+      
+      const q = query(collectionPath, orderBy('updatedAt', 'desc'), limit(25));
+      const snap = await getDocs(q);
+      const cloudPlans = [];
+      snap.forEach((d) => cloudPlans.push({ id: d.id, ...d.data() }));
+
+      if (cloudPlans.length > 0) {
+        // Merge cloud with local, avoiding duplicates
+        const map = new Map();
+        localPlans.forEach(p => map.set(p.id, p));
+        cloudPlans.forEach(p => map.set(p.id, p));
+        const merged = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        localStorage.setItem('cruizr_trip_plans', JSON.stringify(merged));
+        return merged;
+      }
+      return localPlans;
+    } catch (e) {
+      console.warn('fetchTripPlans error:', e);
+      return localPlans;
+    }
+  }
+
+  // Delete a Trip Plan
+  async deleteTripPlan(tripId) {
+    if (!tripId) return;
+
+    const localPlans = JSON.parse(localStorage.getItem('cruizr_trip_plans') || '[]');
+    const filtered = localPlans.filter((p) => p.id !== tripId);
+    localStorage.setItem('cruizr_trip_plans', JSON.stringify(filtered));
+
+    if (this.isConfigured && this.db && !tripId.startsWith('local-')) {
+      try {
+        const docRef = this.roomCode
+          ? doc(this.db, 'rooms', this.roomCode, 'tripPlans', tripId)
+          : doc(this.db, 'tripPlans', tripId);
+        await deleteDoc(docRef);
+      } catch (e) {
+        console.warn('deleteTripPlan error:', e);
+      }
+    }
+  }
+
   // Flush offline queue when network is restored
   async flushOfflineQueue() {
     if (!this.isConfigured || !this.db || this.offlineQueue.length === 0) return;

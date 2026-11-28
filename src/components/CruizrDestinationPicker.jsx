@@ -242,72 +242,126 @@ export default function CruizrDestinationPicker({
     setIsSearching(true);
 
     try {
-      // 2. Query Photon Geocoder with strict bounding box & proximity bias
-      // When rider is in/near India (lat 6-38, lng 68-98), bbox ensures NO African/foreign places are returned
-      const isNearIndia = myLocation?.lat >= 6 && myLocation?.lat <= 38 && myLocation?.lng >= 68 && myLocation?.lng <= 98;
-      const bboxParam = isNearIndia ? '&bbox=68,6,97,37' : '';
-      const latParam = myLocation?.lat ? `&lat=${myLocation.lat}&lon=${myLocation.lng}&location_bias_scale=1.6` : '';
-      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanQuery)}${latParam}${bboxParam}&limit=12`;
-      
-      const res = await fetch(photonUrl);
-      if (res.ok) {
-        const data = await res.json();
-        const photonResults = (data.features || []).map(feat => {
-          const props = feat.properties || {};
-          const coords = feat.geometry?.coordinates || [];
-          const name = props.name || props.street || cleanQuery;
-          const parts = [props.city || props.town || props.district, props.state, props.country].filter(Boolean);
-          const subtitle = parts.join(', ') || props.type || 'Location';
-          const lat = coords[1];
-          const lng = coords[0];
+      // 2. Parallel Geocoder Search:
+      // A) Nominatim OpenStreetMap strictly scoped to India (countrycodes=in)
+      // B) Photon Geocoder with proximity lat/lon bias
+      const currentLat = myLocation?.lat || 12.9716;
+      const currentLng = myLocation?.lng || 77.5946;
+      const isNearIndia = currentLat >= 6 && currentLat <= 38 && currentLng >= 68 && currentLng <= 98;
 
-          const distM = (myLocation?.lat && myLocation?.lng && lat && lng)
-            ? calculateDistanceMeters(myLocation.lat, myLocation.lng, lat, lng)
-            : 999999999;
+      const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanQuery)}&format=json&addressdetails=1&countrycodes=in&limit=8`;
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanQuery)}&lat=${currentLat}&lon=${currentLng}&location_bias_scale=2.0&limit=10`;
 
-          let icon = MapPin;
-          if (props.type === 'fuel') icon = Fuel;
-          else if (props.type === 'cafe' || props.type === 'restaurant') icon = Coffee;
-          else if (props.type === 'natural' || props.type === 'peak') icon = Mountain;
+      // Fetch Nominatim and Photon in parallel
+      const [nomRes, photonRes] = await Promise.allSettled([
+        fetch(nomUrl, { headers: { 'Accept': 'application/json' } }),
+        fetch(photonUrl)
+      ]);
 
-          return { 
-            name, 
-            subtitle, 
-            lat, 
-            lng, 
-            type: props.type, 
-            icon, 
-            distanceMeters: distM,
-            distanceStr: distM < 999999999 ? formatDistance(distM) : null 
-          };
-        });
+      const onlineResults = [];
 
-        const combined = [...localMatches];
-        photonResults.forEach(pr => {
-          const exists = combined.some(c => 
-            Math.abs(c.lat - pr.lat) < 0.005 && Math.abs(c.lng - pr.lng) < 0.005
-          );
-          if (!exists) combined.push(pr);
-        });
+      // Parse Nominatim (Guaranteed 100% India)
+      if (nomRes.status === 'fulfilled' && nomRes.value.ok) {
+        try {
+          const nomData = await nomRes.value.json();
+          (nomData || []).forEach(item => {
+            const lat = parseFloat(item.lat);
+            const lng = parseFloat(item.lon);
+            const addr = item.address || {};
+            const mainName = item.name || addr.suburb || addr.city || addr.town || item.display_name?.split(',')[0] || cleanQuery;
+            const subParts = [addr.suburb || addr.neighbourhood, addr.city || addr.town || addr.county, addr.state].filter(Boolean);
+            const subtitle = subParts.length > 0 ? subParts.join(', ') : item.display_name?.split(',').slice(1, 3).join(', ').trim();
 
-        // FILTER OUT far-away foreign places (>3000 km) if we have domestic/regional matches
-        const filtered = combined.filter(item => {
-          if (combined.some(c => c.distanceMeters < 2500000)) {
-            return item.distanceMeters < 3000000;
-          }
-          return true;
-        });
+            const distM = calculateDistanceMeters(currentLat, currentLng, lat, lng);
 
-        // STRICT PROXIMITY SORT: Nearest locations appear at the very top!
-        filtered.sort((a, b) => a.distanceMeters - b.distanceMeters);
+            let icon = MapPin;
+            if (item.type === 'fuel' || item.class === 'amenity' && item.type === 'fuel') icon = Fuel;
+            else if (item.type === 'cafe' || item.type === 'restaurant') icon = Coffee;
+            else if (item.type === 'peak' || item.type === 'mountain') icon = Mountain;
 
-        if (filtered.length > 0) {
-          setSuggestions(filtered.slice(0, 8));
-          return;
+            onlineResults.push({
+              name: mainName,
+              subtitle: subtitle || 'India',
+              lat,
+              lng,
+              type: item.type || 'place',
+              icon,
+              distanceMeters: distM,
+              distanceStr: formatDistance(distM)
+            });
+          });
+        } catch (e) {
+          console.warn('Nominatim parse err:', e);
         }
       }
+
+      // Parse Photon (Exclude any place outside India or >2500 km away)
+      if (photonRes.status === 'fulfilled' && photonRes.value.ok) {
+        try {
+          const pData = await photonRes.value.json();
+          (pData.features || []).forEach(feat => {
+            const props = feat.properties || {};
+            const coords = feat.geometry?.coordinates || [];
+            const lat = coords[1];
+            const lng = coords[0];
+            const country = (props.country || '').toLowerCase();
+            const countryCode = (props.countrycode || '').toLowerCase();
+
+            // Strictly filter out foreign countries like Nigeria, US, etc. when user is in India
+            if (isNearIndia && country && country !== 'india' && countryCode !== 'in') {
+              return; // Discard non-Indian locations
+            }
+
+            const distM = calculateDistanceMeters(currentLat, currentLng, lat, lng);
+            // Motorcycle touring filter: exclude anything > 2,500 km away
+            if (isNearIndia && distM > 2500000) {
+              return; // Discard far away continents
+            }
+
+            const name = props.name || props.street || cleanQuery;
+            const parts = [props.city || props.town || props.district, props.state, props.country].filter(Boolean);
+            const subtitle = parts.join(', ') || props.type || 'Location';
+
+            let icon = MapPin;
+            if (props.type === 'fuel') icon = Fuel;
+            else if (props.type === 'cafe' || props.type === 'restaurant') icon = Coffee;
+            else if (props.type === 'natural' || props.type === 'peak') icon = Mountain;
+
+            onlineResults.push({
+              name,
+              subtitle,
+              lat,
+              lng,
+              type: props.type,
+              icon,
+              distanceMeters: distM,
+              distanceStr: formatDistance(distM)
+            });
+          });
+        } catch (e) {
+          console.warn('Photon parse err:', e);
+        }
+      }
+
+      // Merge local curated matches + online geocoder results
+      const combined = [...localMatches];
+      onlineResults.forEach(item => {
+        const alreadyExists = combined.some(c => 
+          (Math.abs(c.lat - item.lat) < 0.008 && Math.abs(c.lng - item.lng) < 0.008) ||
+          c.name.toLowerCase() === item.name.toLowerCase()
+        );
+        if (!alreadyExists) combined.push(item);
+      });
+
+      // Strict proximity sorting: Nearest places ALWAYS appear at the top!
+      combined.sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+      if (combined.length > 0) {
+        setSuggestions(combined.slice(0, 8));
+        return;
+      }
     } catch (err) {
-      console.warn('Photon lookup note:', err);
+      console.warn('Location lookup err:', err);
     } finally {
       setIsSearching(false);
     }
