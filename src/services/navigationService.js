@@ -10,7 +10,12 @@ export class NavigationService {
     this.destination = null;
     this.isNavigating = false;
     this.lastRecalcTime = 0;
-    this.lastAnnouncedStepIndex = -1;
+// In constructor, add a flag to avoid repeated reroute triggers
+    this.isRerouting = false;
+
+    // When a route is successfully calculated, clear the rerouting flag
+    // (this will be done at the end of calculateRoute)
+
     this.onRouteUpdate = null;
     this.onTurnInstruction = null;
     this.onRerouting = null;
@@ -81,7 +86,12 @@ export class NavigationService {
 
       this.destination = { lat: destLat, lng: destLng };
       this.isNavigating = true;
-      this.lastAnnouncedStepIndex = -1;
+  // In constructor, add a flag to avoid repeated reroute triggers
+    this.isRerouting = false;
+
+    // When a route is successfully calculated, clear the rerouting flag
+    // (this will be done at the end of calculateRoute)
+
 
       this.onRouteUpdate?.(this.activeRoute);
       return this.activeRoute;
