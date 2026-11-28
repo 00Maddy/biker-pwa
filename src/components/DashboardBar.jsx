@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Battery, Users, Sun, HeartPulse, BarChart3, Cloud, 
-  User, MoreVertical, X, Activity, Compass, Shield
+  User, MoreVertical, X, Activity, Compass, Shield, QrCode, ShieldAlert
 } from 'lucide-react';
 
 export default function DashboardBar({
@@ -23,6 +23,8 @@ export default function DashboardBar({
   onToggleVoiceCommands,
   isSimulating,
   onToggleSimulation,
+  onOpenInvite,
+  onTestCrash,
   networkStatus
 }) {
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
@@ -309,6 +311,30 @@ export default function DashboardBar({
               <div>
                 <p className="leading-tight text-[11px]">Test Riders</p>
                 <p className="text-[9px] font-normal text-slate-400">{isSimulating ? 'Active (2)' : 'Simulate'}</p>
+              </div>
+            </button>
+
+            {/* Convoy QR & Invite Link */}
+            <button
+              onClick={() => { onOpenInvite?.(); setIsToolsMenuOpen(false); }}
+              className="p-2.5 rounded-xl border bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/20 flex items-center gap-2 text-left text-xs font-semibold transition-all col-span-2"
+            >
+              <QrCode className="w-4 h-4 shrink-0 text-emerald-400" />
+              <div>
+                <p className="leading-tight text-[11px] font-bold">Invite Squad (QR & Link)</p>
+                <p className="text-[9px] font-normal text-slate-400">Scan QR to join convoy instantly</p>
+              </div>
+            </button>
+
+            {/* Crash Detection Simulator */}
+            <button
+              onClick={() => { onTestCrash?.(); setIsToolsMenuOpen(false); }}
+              className="p-2.5 rounded-xl border bg-red-500/10 border-red-500/25 text-red-300 hover:bg-red-500/20 flex items-center gap-2 text-left text-xs font-semibold transition-all col-span-2"
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0 text-red-400" />
+              <div>
+                <p className="leading-tight text-[11px] font-bold">Test Crash Detection (Cruizr Safety)</p>
+                <p className="text-[9px] font-normal text-slate-400">Trigger 30s impact countdown test</p>
               </div>
             </button>
           </div>

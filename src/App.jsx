@@ -13,6 +13,9 @@ import CloudModal from './components/CloudModal';
 import AuthModal from './components/AuthModal';
 import NavigationHUD from './components/NavigationHUD';
 import DestinationModal from './components/DestinationModal';
+import CrashModal from './components/CrashModal';
+import InviteModal from './components/InviteModal';
+import { CrashDetector } from './utils/crashDetection';
 import { PeerSyncService } from './services/peerSync';
 import { cloudSync } from './services/cloudSync';
 import { firebaseAuth } from './services/firebaseAuth';
@@ -52,6 +55,9 @@ export default function App() {
   const [isRoutePlannerOpen, setIsRoutePlannerOpen] = useState(false);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [isCrashModalOpen, setIsCrashModalOpen] = useState(false);
+  const [crashData, setCrashData] = useState(null);
   const [currentUser, setCurrentUser] = useState(firebaseAuth.currentUser);
   const [tripStats, setTripStats] = useState(tripLogger.getStats());
 
@@ -61,6 +67,28 @@ export default function App() {
   const [destination, setDestination] = useState(null);
   const [isRerouting, setIsRerouting] = useState(false);
   const [isDestinationModalOpen, setIsDestinationModalOpen] = useState(false);
+  const crashDetectorRef = useRef(null);
+
+  useEffect(() => {
+    crashDetectorRef.current = new CrashDetector((data) => {
+      setCrashData(data);
+      setIsCrashModalOpen(true);
+    });
+    crashDetectorRef.current.requestPermissionAndStart();
+    return () => crashDetectorRef.current?.stop();
+  }, []);
+
+  const handleCancelCrash = () => {
+    setIsCrashModalOpen(false);
+    soundPlayer.speak('Crash alert cancelled.');
+  };
+
+  const handleBroadcastCrashSOS = () => {
+    setIsCrashModalOpen(false);
+    soundPlayer.playSOS();
+    peerSyncRef.current?.broadcastSignal('SOS', 'CRITICAL CRASH DETECTED: Impact registered, immediate assistance needed!');
+    cloudSync.sendSignal('SOS', 'CRITICAL CRASH DETECTED!', userProfile?.name);
+  };
 
   useEffect(() => {
     navigationService.onRouteUpdate = (route) => setNavigationRoute(route);
@@ -403,6 +431,7 @@ export default function App() {
       const now = Date.now();
       if (now - lastSeparationSoundRef.current > 45000) {
         soundPlayer.playSeparation();
+        soundPlayer.speak(`Convoy Alert: ${separatedRider.name} is ${formatDistance(separatedRider.distance)} behind the squad.`);
         lastSeparationSoundRef.current = now;
       }
     } else {
@@ -517,7 +546,17 @@ export default function App() {
         <AuthModal
           isOpen={isAuthOpen}
           onClose={() => setIsAuthOpen(false)}
-          onAuthSuccess={(u) => setCurrentUser(u)}
+          onAuthSuccess={(u) => {
+            setCurrentUser(u);
+            if (!userProfile) {
+              handleJoinSquad({
+                name: u.displayName || u.email?.split('@')[0] || 'Rider',
+                role: 'Rider',
+                color: '#10B981',
+                roomCode: initialRoomFromUrl || 'TRIP-77'
+              });
+            }
+          }}
           onOpenCloudConfig={() => setIsCloudOpen(true)}
         />
         <CloudModal
@@ -555,6 +594,8 @@ export default function App() {
         onToggleVoiceCommands={handleToggleVoiceCommands}
         isSimulating={isSimulating}
         onToggleSimulation={handleToggleSimulation}
+        onOpenInvite={() => setIsInviteOpen(true)}
+        onTestCrash={() => crashDetectorRef.current?.simulateCrash()}
         networkStatus={networkStatus}
       />
 
@@ -748,6 +789,21 @@ export default function App() {
         myLocation={myLocation}
         onStartNavigation={handleStartNavigation}
         onPickOnMap={() => {}}
+      />
+
+      {/* Cruizr Clone Feature: Automated Crash Detection Countdown Modal */}
+      <CrashModal
+        isOpen={isCrashModalOpen}
+        crashData={crashData}
+        onCancel={handleCancelCrash}
+        onBroadcastSOS={handleBroadcastCrashSOS}
+      />
+
+      {/* Cruizr Clone Feature: 1-Tap Squad Invite & QR Code Modal */}
+      <InviteModal
+        isOpen={isInviteOpen}
+        onClose={() => setIsInviteOpen(false)}
+        roomCode={userProfile?.roomCode}
       />
     </div>
   );

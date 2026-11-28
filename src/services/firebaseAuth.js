@@ -234,6 +234,10 @@ class FirebaseAuthService {
   }
 
   // Sign Out
+  async signOut() {
+    return this.signOutUser();
+  }
+
   async signOutUser() {
     if (this.auth) {
       try {

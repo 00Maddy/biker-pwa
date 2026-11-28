@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Mic, MicOff, Radio, Volume2 } from 'lucide-react';
+import { soundPlayer } from '../utils/audioAlert';
 
 export default function IntercomBar({
   voiceService,
@@ -28,6 +29,7 @@ export default function IntercomBar({
     if (!isPttMode) return;
     e.preventDefault();
     setIsHoldingPtt(true);
+    soundPlayer.playMicOn();
     voiceService?.startPTT();
   };
 
@@ -35,6 +37,7 @@ export default function IntercomBar({
     if (!isPttMode) return;
     e.preventDefault();
     setIsHoldingPtt(false);
+    soundPlayer.playMicOff();
     voiceService?.stopPTT();
   };
 
