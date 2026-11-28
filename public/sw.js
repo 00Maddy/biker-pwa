@@ -1,7 +1,5 @@
-const CACHE_NAME = 'motosquad-v1';
+const CACHE_NAME = 'motosquad-v2';
 const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
   './manifest.json',
   './icon.svg'
 ];
@@ -18,7 +16,9 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) return caches.delete(key);
+          if (key !== CACHE_NAME && key !== 'motosquad-tiles') {
+            return caches.delete(key);
+          }
         })
       )
     )
@@ -27,7 +27,15 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Stale-while-revalidate for local assets, network-first for external tiles
+  // Network-first for HTML navigation requests (ensures users always get latest deploy)
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for map tiles
   if (event.request.url.includes('tile.openstreetmap.org')) {
     event.respondWith(
       caches.open('motosquad-tiles').then((cache) => {
@@ -47,6 +55,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Cache-first for static icons / manifest, network fallback
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
