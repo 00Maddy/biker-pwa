@@ -24,6 +24,7 @@ export default function ScheduleModal({
   roomCode,
   currentUser,
   myLocation,
+  hasGpsFix,
   onStartScheduledRide,
   onOpenTripPlanner
 }) {
@@ -31,6 +32,8 @@ export default function ScheduleModal({
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState(null);
+  const [formError, setFormError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   // Form State
   const [title, setTitle] = useState('');
@@ -51,15 +54,21 @@ export default function ScheduleModal({
 
   const loadRides = async () => {
     setLoading(true);
-    const data = await cloudSync.fetchScheduledRides();
-    setRides(data || []);
-    setLoading(false);
+    setLoadError('');
+    try {
+      setRides(await cloudSync.fetchScheduledRides());
+    } catch (error) {
+      console.error('Unable to load scheduled rides:', error);
+      setLoadError('Unable to load scheduled rides. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!isOpen) return null;
 
   const handleUseCurrentLocationForMeeting = () => {
-    if (myLocation?.lat && myLocation?.lng) {
+    if (hasGpsFix && myLocation?.lat != null && myLocation?.lng != null) {
       setMeetingName('Current GPS Location');
       setMeetingLat(myLocation.lat.toFixed(5));
       setMeetingLng(myLocation.lng.toFixed(5));
@@ -69,30 +78,46 @@ export default function ScheduleModal({
   const handleCreateRide = async (e) => {
     e.preventDefault();
     if (!title.trim() || !departureTime) return;
+    if ((destLat === '') !== (destLng === '')) {
+      setFormError('Enter both destination coordinates or leave both blank.');
+      return;
+    }
+    if (new Date(departureTime) <= new Date() || Number.isNaN(new Date(departureTime).getTime())) {
+      setFormError('Choose a future departure date and time.');
+      return;
+    }
+    setFormError('');
 
     setLoading(true);
-    const riderName = currentUser?.displayName || localStorage.getItem('motosquad_name') || 'Organizer';
+    const riderName = currentUser?.displayName || localStorage.getItem('bikerwala_name') || 'Organizer';
 
     const newRide = {
       title: title.trim(),
       departureTime,
       meetingPoint: {
         name: meetingName.trim() || 'Designated Meeting Point',
-        lat: parseFloat(meetingLat) || (myLocation?.lat || 12.9716),
-        lng: parseFloat(meetingLng) || (myLocation?.lng || 77.5946)
+        lat: meetingLat === '' ? null : Number(meetingLat),
+        lng: meetingLng === '' ? null : Number(meetingLng)
       },
       destination: {
         name: destName.trim() || 'Tour Destination',
-        lat: parseFloat(destLat) || ((myLocation?.lat || 12.9716) + 0.1),
-        lng: parseFloat(destLng) || ((myLocation?.lng || 77.5946) + 0.1)
+        lat: destLat === '' ? null : Number(destLat),
+        lng: destLng === '' ? null : Number(destLng)
       },
       notes: notes.trim(),
       createdBy: riderName,
       rsvps: [riderName]
     };
 
-    await cloudSync.scheduleRide(newRide);
-    setSuccessMsg('Ride scheduled and published to squad cloud!');
+    try {
+      const result = await cloudSync.scheduleRide(newRide);
+      setSuccessMsg(result.storage === 'cloud' ? 'Ride saved to your convoy.' : 'Ride saved on this device only; cloud sync was unavailable.');
+    } catch (error) {
+      console.error('Unable to schedule ride:', error);
+      setFormError('Unable to save the scheduled ride. Please try again.');
+      setLoading(false);
+      return;
+    }
     setLoading(false);
     setTitle('');
     setDepartureTime('');
@@ -110,7 +135,7 @@ export default function ScheduleModal({
   };
 
   const handleToggleRsvp = async (rideId) => {
-    const riderName = currentUser?.displayName || localStorage.getItem('motosquad_name') || 'Rider';
+    const riderName = currentUser?.displayName || localStorage.getItem('bikerwala_name') || 'Rider';
     await cloudSync.rsvpScheduledRide(rideId, riderName);
     loadRides();
   };
@@ -128,7 +153,7 @@ export default function ScheduleModal({
     const endTime = new Date(startTime.getTime() + 4 * 60 * 60 * 1000); // 4-hour estimate
     const fmt = (d) => d.toISOString().replace(/-|:|\.\d\d\d/g, '');
 
-    const details = `MotoSquad Group Tour%0ARoom: ${roomCode}%0AOrganizer: ${ride.createdBy}%0ANotes: ${encodeURIComponent(ride.notes || 'Full riding gear')}`;
+    const details = `Bikerwala Group Tour%0ARoom: ${roomCode}%0AOrganizer: ${ride.createdBy}%0ANotes: ${encodeURIComponent(ride.notes || 'Full riding gear')}`;
     const location = encodeURIComponent(ride.meetingPoint?.name || 'Meeting Point');
 
     return `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ride.title)}&dates=${fmt(startTime)}/${fmt(endTime)}&details=${details}&location=${location}`;
@@ -153,6 +178,8 @@ export default function ScheduleModal({
 
         {/* Close Button */}
         <button
+          type="button"
+          aria-label="Close ride scheduler"
           onClick={onClose}
           className="absolute top-4 right-4 p-2 rounded-full glass-button text-gray-400 hover:text-white cursor-pointer"
         >
@@ -224,7 +251,11 @@ export default function ScheduleModal({
         {/* Tab 1: List of Upcoming Scheduled Rides */}
         {tab === 'LIST' && (
           <div className="space-y-4">
-            {rides.length === 0 ? (
+            {loading ? (
+              <p role="status" className="text-sm text-gray-300">Loading scheduled rides...</p>
+            ) : loadError ? (
+              <p role="alert" className="text-sm text-red-300">{loadError}</p>
+            ) : rides.length === 0 ? (
               <div className="text-center py-10 px-4 rounded-2xl bg-white/5 border border-white/5">
                 <Calendar className="w-10 h-10 text-gray-500 mx-auto mb-2" />
                 <div className="text-sm font-bold text-gray-300">No scheduled rides yet</div>
@@ -240,7 +271,7 @@ export default function ScheduleModal({
               </div>
             ) : (
               rides.map((ride) => {
-                const myName = currentUser?.displayName || localStorage.getItem('motosquad_name') || 'Rider';
+                const myName = currentUser?.displayName || localStorage.getItem('bikerwala_name') || 'Rider';
                 const hasRsvpd = (ride.rsvps || []).includes(myName);
                 const departureFormatted = new Date(ride.departureTime).toLocaleString('en-US', {
                   weekday: 'short',
@@ -339,9 +370,8 @@ export default function ScheduleModal({
 
                       {/* Start Ride Now */}
                       <button
-                        onClick={() => {
-                          onStartScheduledRide?.(ride);
-                          onClose();
+                        onClick={async () => {
+                          if (await onStartScheduledRide?.(ride) !== false) onClose();
                         }}
                         className="py-2 px-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black text-xs font-black flex items-center justify-center gap-1 shadow-md hover:brightness-110 transition-all cursor-pointer"
                       >
@@ -395,7 +425,8 @@ export default function ScheduleModal({
                 <button
                   type="button"
                   onClick={handleUseCurrentLocationForMeeting}
-                  className="text-[10px] text-amber-300 font-bold underline"
+                  disabled={!hasGpsFix}
+                  className="text-[10px] text-amber-300 font-bold underline disabled:opacity-50"
                 >
                   Use My Current GPS
                 </button>
@@ -406,7 +437,7 @@ export default function ScheduleModal({
                 required
                 placeholder="Meeting Point Name (e.g. Shell Petrol Bunk)"
                 value={meetingName}
-                onChange={(e) => setMeetingName(e.target.value)}
+                onChange={(e) => { setMeetingName(e.target.value); setMeetingLat(''); setMeetingLng(''); }}
                 className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-emerald-400"
               />
             </div>
@@ -425,6 +456,11 @@ export default function ScheduleModal({
                 onChange={(e) => setDestName(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-cyan-400"
               />
+              <p className="text-[10px] text-gray-400">Coordinates are optional for planning, but required to start navigation.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="number" step="any" min="-90" max="90" aria-label="Destination latitude" placeholder="Latitude" value={destLat} onChange={(e) => setDestLat(e.target.value)} className="w-full min-w-0 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white" />
+                <input type="number" step="any" min="-180" max="180" aria-label="Destination longitude" placeholder="Longitude" value={destLng} onChange={(e) => setDestLng(e.target.value)} className="w-full min-w-0 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white" />
+              </div>
             </div>
 
             <div>
@@ -440,12 +476,13 @@ export default function ScheduleModal({
               />
             </div>
 
+            {formError && <p role="alert" className="text-xs text-red-300">{formError}</p>}
             <button
               type="submit"
               disabled={loading}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-black font-black text-sm uppercase tracking-wider shadow-xl transition-all cursor-pointer"
             >
-              {loading ? 'Saving to Cloud...' : 'Publish Scheduled Ride'}
+              {loading ? 'Saving...' : 'Save scheduled ride'}
             </button>
           </form>
         )}

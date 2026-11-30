@@ -1,83 +1,170 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: light;
+@theme {
+  --color-bikerwala-primary: var(--bw-color-primary);
+  --color-bikerwala-primary-hover: var(--bw-color-primary-hover);
+  --color-bikerwala-secondary: var(--bw-color-secondary);
+  --color-bikerwala-background: var(--bw-color-background);
+  --color-bikerwala-surface: var(--bw-color-surface);
+  --color-bikerwala-surface-muted: var(--bw-color-surface-muted);
+  --color-bikerwala-text: var(--bw-color-text);
+  --color-bikerwala-text-muted: var(--bw-color-text-muted);
+  --color-bikerwala-border: var(--bw-color-border);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --font-weight-black: 800;
 }
 
-html, body, #root {
+:root {
+  color-scheme: light;
+  --bw-color-primary: #ff5722;
+  --bw-color-primary-hover: #f4511e;
+  --bw-color-secondary: #334155;
+  --bw-color-background: #f4f6f9;
+  --bw-color-surface: #ffffff;
+  --bw-color-surface-muted: #f8fafc;
+  --bw-color-text: #0f172a;
+  --bw-color-text-muted: #64748b;
+  --bw-color-border: #e2e8f0;
+  --bw-color-focus: #c2410c;
+  --bw-space-1: 0.25rem;
+  --bw-space-2: 0.5rem;
+  --bw-space-3: 0.75rem;
+  --bw-space-4: 1rem;
+  --bw-space-5: 1.25rem;
+  --bw-space-6: 1.5rem;
+  --bw-radius-control: 0.875rem;
+  --bw-radius-card: 1.25rem;
+  --bw-radius-sheet: 1.75rem;
+  --bw-radius-pill: 9999px;
+  --bw-shadow-card: 0 6px 20px -8px rgb(15 23 42 / 0.12);
+  --bw-shadow-raised: 0 12px 28px -12px rgb(15 23 42 / 0.2);
+}
+
+html,
+body,
+#root {
   height: 100%;
+  min-height: 100dvh;
   width: 100%;
   margin: 0;
   padding: 0;
-  background-color: #F8FAFC;
-  color: #0F172A;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  background-color: var(--bw-color-surface-muted);
+  color: var(--bw-color-text);
+  font-family: var(--font-sans);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Cruizr Card & Elevation System */
-.cruizr-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 1.5rem;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-.cruizr-pill {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 9999px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+:where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--bw-color-focus);
+  outline-offset: 2px;
 }
 
-.cruizr-button-primary {
-  background-color: #FF5722;
-  color: #FFFFFF;
+button:disabled {
+  cursor: not-allowed;
+}
+
+[class~="text-[10px]"] {
+  font-size: 0.6875rem;
+}
+
+[class~="text-[9px]"] {
+  font-size: 0.625rem;
+}
+
+.bikerwala-card {
+  background: var(--bw-color-surface);
+  border: 1px solid var(--bw-color-border);
+  border-radius: var(--bw-radius-card);
+  box-shadow: var(--bw-shadow-card);
+}
+
+.bikerwala-pill {
+  background: var(--bw-color-surface);
+  border: 1px solid var(--bw-color-border);
+  border-radius: var(--bw-radius-pill);
+  box-shadow: var(--bw-shadow-card);
+}
+
+.bikerwala-button-primary {
+  background-color: var(--bw-color-primary);
+  color: var(--bw-color-surface);
   font-weight: 700;
-  border-radius: 1rem;
-  transition: all 0.15s ease-in-out;
-  box-shadow: 0 4px 14px rgba(255, 87, 34, 0.35);
+  border-radius: var(--bw-radius-control);
+  transition: background-color 0.15s ease-in-out, transform 0.15s ease-in-out;
+  box-shadow: 0 4px 12px rgb(255 87 34 / 0.24);
 }
 
-.cruizr-button-primary:hover {
-  background-color: #F4511E;
+.bikerwala-button-primary:hover {
+  background-color: var(--bw-color-primary-hover);
 }
 
-.cruizr-button-primary:active {
+.bikerwala-button-primary:active {
   transform: scale(0.98);
-  background-color: #E64A19;
+  background-color: #e64a19;
 }
 
-.cruizr-button-secondary {
-  background-color: #F1F5F9;
-  color: #334155;
+.bikerwala-button-secondary {
+  background-color: #f1f5f9;
+  color: var(--bw-color-secondary);
   font-weight: 600;
-  border-radius: 1rem;
-  transition: all 0.15s ease-in-out;
+  border-radius: var(--bw-radius-control);
+  transition: background-color 0.15s ease-in-out, transform 0.15s ease-in-out;
 }
 
-.cruizr-button-secondary:active {
+.bikerwala-button-secondary:active {
   transform: scale(0.98);
-  background-color: #E2E8F0;
+  background-color: var(--bw-color-border);
 }
 
-/* ============================================================ */
-/* CRUIZR CLEAN RETINA MAP DESIGN SYSTEM                         */
-/* Matches Cruizr screenshots: crisp vector look, zero clutter  */
-/* ============================================================ */
+.bikerwala-bottom-nav {
+  padding-bottom: calc(var(--bw-space-2) + env(safe-area-inset-bottom));
+  background-color: var(--bw-color-surface);
+  border-color: var(--bw-color-border);
+}
 
+.bikerwala-tab-screen {
+  bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+
+.bikerwala-home-sheet {
+  bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+
+.bikerwala-safe-bottom {
+  padding-bottom: calc(var(--bw-space-3) + env(safe-area-inset-bottom));
+}
+
+.bikerwala-fullscreen-form {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (min-width: 640px) {
+  .bikerwala-home-sheet {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Map surfaces and custom markers */
 .leaflet-container {
   height: 100%;
   width: 100%;
-  background-color: #EDF3ED !important; /* Soft natural terrain tint */
+  background-color: #edf3ed !important;
 }
 
-/* 1. Cruizr GPS Location Puck (Matching screenshot 13.15.54 (1)) */
-.cruizr-gps-puck {
+.bikerwala-gps-puck {
   position: relative;
   width: 52px;
   height: 52px;
@@ -86,115 +173,125 @@ html, body, #root {
   justify-content: center;
 }
 
-.cruizr-gps-core {
+.bikerwala-gps-core {
   width: 18px;
   height: 18px;
-  background-color: #1A73E8;
-  border: 3px solid #FFFFFF;
+  background-color: #1a73e8;
+  border: 3px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
   position: relative;
   z-index: 10;
 }
 
-.cruizr-gps-pulse {
+.bikerwala-gps-pulse {
   position: absolute;
   width: 48px;
   height: 48px;
-  background: radial-gradient(circle, rgba(26, 115, 232, 0.3) 0%, rgba(26, 115, 232, 0.08) 60%, rgba(26, 115, 232, 0) 100%);
+  background: radial-gradient(circle, rgb(26 115 232 / 0.3) 0%, rgb(26 115 232 / 0.08) 60%, rgb(26 115 232 / 0) 100%);
   border-radius: 50%;
-  animation: cruizr-radar-wave 2.2s infinite ease-out;
+  animation: bikerwala-radar-wave 2.2s infinite ease-out;
   z-index: 5;
   pointer-events: none;
 }
 
-@keyframes cruizr-radar-wave {
-  0% {
-    transform: scale(0.4);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.6);
-    opacity: 0;
-  }
+@keyframes bikerwala-radar-wave {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
 }
 
-/* 2. Cruizr Squad Member Avatar Coins (Matching screenshot 13.16.04) */
-.cruizr-member-avatar {
+.bikerwala-member-avatar {
   position: relative;
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: #FF5722;
-  border: 2.5px solid #FFFFFF;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  background-color: var(--bw-color-primary);
+  border: 2.5px solid #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #FFFFFF;
+  color: #fff;
   font-weight: 800;
   font-size: 15px;
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.cruizr-member-avatar:hover {
+.bikerwala-member-avatar:hover {
   transform: scale(1.1);
 }
 
-/* Leader Gold Crown Badge */
-.cruizr-crown-badge {
+.bikerwala-3d-ride-marker {
+  width: 32px;
+  height: 32px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--bw-color-primary);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px #0004;
+}
+
+.bikerwala-3d-destination-marker {
+  width: 24px;
+  height: 24px;
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: #ea4335;
+  box-shadow: 0 2px 6px #0004;
+  transform: rotate(-45deg);
+}
+
+.bikerwala-crown-badge {
   position: absolute;
   top: -6px;
   right: -5px;
   font-size: 13px;
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3));
 }
 
-/* Speaking Emerald Glow */
-.cruizr-speaking-glow {
-  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.4), 0 4px 14px rgba(16, 185, 129, 0.5);
-  animation: cruizr-speak-pulse 1.2s infinite ease-in-out;
+.bikerwala-speaking-glow {
+  box-shadow: 0 0 0 4px rgb(16 185 129 / 0.4), 0 4px 14px rgb(16 185 129 / 0.5);
+  animation: bikerwala-speak-pulse 1.2s infinite ease-in-out;
 }
 
-@keyframes cruizr-speak-pulse {
+@keyframes bikerwala-speak-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.08); }
 }
 
-/* 3. Google-Style Red Teardrop Destination Pin */
-.cruizr-dest-pin {
+.bikerwala-dest-pin {
   width: 32px;
   height: 42px;
   position: relative;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.3));
   cursor: pointer;
 }
 
-/* 4. Cruizr Stop / Waypoint Pin (Amber Badge) */
-.cruizr-stop-pin {
+.bikerwala-stop-pin {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background-color: #F59E0B;
-  border: 2.5px solid #FFFFFF;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  background-color: #f59e0b;
+  border: 2.5px solid #fff;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #FFFFFF;
+  color: #fff;
   font-weight: 800;
   font-size: 13px;
   cursor: pointer;
   transition: transform 0.15s ease;
 }
 
-.cruizr-stop-pin:hover {
+.bikerwala-stop-pin:hover {
   transform: scale(1.15);
 }
 
-/* Custom Scrollbar for Cruizr Bottom Sheets */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -205,10 +302,10 @@ html, body, #root {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #94a3b8;
 }

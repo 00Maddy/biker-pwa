@@ -5,27 +5,36 @@ import { soundPlayer } from '../utils/audioAlert';
 export default function CrashModal({ isOpen, crashData, onCancel, onBroadcastSOS }) {
   const [countdown, setCountdown] = useState(30);
   const timerRef = useRef(null);
+  const sentRef = useRef(false);
+
+  const sendAlert = () => {
+    if (sentRef.current) return;
+    sentRef.current = true;
+    onBroadcastSOS?.();
+  };
 
   useEffect(() => {
     if (isOpen) {
+      sentRef.current = false;
       setCountdown(30);
-      soundPlayer.speak('Crash detected. Emergency SOS will broadcast to your squad in 30 seconds. Tap I am OK to cancel.');
+      soundPlayer.speak(crashData?.isTest
+        ? 'Crash alert test. No alert or call will be sent.'
+        : 'Possible crash detected. A convoy alert will be attempted in 30 seconds. Tap I am OK to cancel. Contact emergency services directly if needed.');
 
       // Sound warning beeps every 3 seconds
       const beepInterval = setInterval(() => {
         soundPlayer.playSOS();
       }, 3500);
 
+      let remaining = 30;
       timerRef.current = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timerRef.current);
-            clearInterval(beepInterval);
-            onBroadcastSOS?.();
-            return 0;
-          }
-          return prev - 1;
-        });
+        remaining -= 1;
+        setCountdown(remaining);
+        if (remaining <= 0) {
+          clearInterval(timerRef.current);
+          clearInterval(beepInterval);
+          sendAlert();
+        }
       }, 1000);
 
       return () => {
@@ -33,7 +42,7 @@ export default function CrashModal({ isOpen, crashData, onCancel, onBroadcastSOS
         clearInterval(beepInterval);
       };
     }
-  }, [isOpen]);
+  }, [isOpen, crashData?.isTest]);
 
   if (!isOpen) return null;
 
@@ -46,16 +55,19 @@ export default function CrashModal({ isOpen, crashData, onCancel, onBroadcastSOS
         </div>
 
         <div className="inline-block px-3 py-1 bg-red-500/25 border border-red-500/40 rounded-full text-red-400 font-black text-[11px] uppercase tracking-wider mb-2">
-          Automated Impact Detection
+          {crashData?.isTest ? 'Crash Alert Test' : 'Automated Impact Detection'}
         </div>
 
         <h2 className="text-2xl font-black text-white tracking-tight mb-1">
-          CRASH DETECTED!
+          {crashData?.isTest ? 'TEST ALERT' : 'CRASH DETECTED!'}
         </h2>
         
         <p className="text-slate-300 text-xs mb-5 leading-relaxed font-medium">
-          High-G impact recorded ({crashData?.magnitude || '32+'} m/s²). Broadcasting GPS distress call to your squad in:
+          {crashData?.isTest
+            ? 'This is a test. No convoy alert or phone call will be sent.'
+            : `Possible high-G impact detected${crashData?.magnitude != null ? ` (${crashData.magnitude} m/s²)` : ''}. A convoy alert will be attempted in:`}
         </p>
+        <p className="text-slate-300 text-xs mb-3">Delivery is not guaranteed. This does not contact emergency services.</p>
 
         {/* Giant Countdown Clock */}
         <div className="w-24 h-24 rounded-full border-4 border-red-500/30 border-t-red-500 flex items-center justify-center mx-auto mb-6 bg-black/40 shadow-inner">
@@ -75,10 +87,10 @@ export default function CrashModal({ isOpen, crashData, onCancel, onBroadcastSOS
 
         {/* Immediate Send SOS Button */}
         <button
-          onClick={onBroadcastSOS}
+          onClick={sendAlert}
           className="w-full py-2.5 rounded-xl bg-red-600/30 hover:bg-red-600/50 border border-red-500/40 text-red-300 font-bold text-xs uppercase tracking-wider transition-all"
         >
-          Send SOS Immediately
+          {crashData?.isTest ? 'Finish Test' : 'Send SOS Immediately'}
         </button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import L from 'leaflet';
 
 export default function MapComponent({
   myLocation,
+  hasGpsFix,
   riders,
   speakingRiders,
   gpxRoute,
@@ -11,11 +12,21 @@ export default function MapComponent({
   followMode,
   setFollowMode,
   showTraffic = true,
+  scheduledRides = [],
+  mapFocus,
+  onOpenScheduledRide,
   onOpenRoster,
   onOpenDestinationModal,
-  onMapClick
+  onMapClick,
+  initialView,
+  onViewChange
 }) {
   const mapContainerRef = useRef(null);
+  const onMapClickRef = useRef(onMapClick);
+  onMapClickRef.current = onMapClick;
+  const onViewChangeRef = useRef(onViewChange);
+  onViewChangeRef.current = onViewChange;
+  const initialMapFocusRef = useRef(mapFocus);
   const mapInstanceRef = useRef(null);
   const baseTileLayerRef = useRef(null);
   const trafficLayerRef = useRef(null);
@@ -25,17 +36,18 @@ export default function MapComponent({
   const gpxPolylineRef = useRef(null);
   const destMarkerRef = useRef(null);
   const stopMarkersRef = useRef([]);
+  const scheduledMarkersRef = useRef([]);
 
   // 1. Initialize High-DPI Retina Google Maps Canvas
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-    const initialLat = myLocation?.lat || 12.9716;
-    const initialLng = myLocation?.lng || 77.5946;
+    const initialLat = initialView?.lat ?? myLocation?.lat ?? 12.9716;
+    const initialLng = initialView?.lng ?? myLocation?.lng ?? 77.5946;
 
     const map = L.map(mapContainerRef.current, {
       center: [initialLat, initialLng],
-      zoom: 15,
+      zoom: initialView?.zoom ?? 15,
       zoomControl: false,
       attributionControl: false,
       fadeAnimation: true,
@@ -59,17 +71,30 @@ export default function MapComponent({
 
     // Handle user tap to pick destination
     map.on('click', (e) => {
-      onMapClick?.(e.latlng.lat, e.latlng.lng);
+      onMapClickRef.current?.(e.latlng.lat, e.latlng.lng);
     });
 
     // Disable follow mode on manual map drag
     map.on('dragstart', () => {
       setFollowMode?.(false);
     });
+    map.on('moveend', () => {
+      const center = map.getCenter();
+      onViewChangeRef.current?.({ lat: center.lat, lng: center.lng, zoom: map.getZoom() });
+    });
 
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      baseTileLayerRef.current = null;
+      trafficLayerRef.current = null;
+      selfMarkerRef.current = null;
+      peerMarkersRef.current.clear();
+      navPolylineRef.current = null;
+      gpxPolylineRef.current = null;
+      destMarkerRef.current = null;
+      stopMarkersRef.current = [];
+      scheduledMarkersRef.current = [];
     };
   }, []);
 
@@ -98,17 +123,22 @@ export default function MapComponent({
     }
   }, [showTraffic]);
 
-  // 3. Render Cruizr Clean Blue Radar GPS Location Puck
+  // 3. Render Bikerwala Clean Blue Radar GPS Location Puck
   useEffect(() => {
-    if (!mapInstanceRef.current || !myLocation?.lat || !myLocation?.lng) return;
+    if (!mapInstanceRef.current) return;
+    if (!hasGpsFix || myLocation?.lat == null || myLocation?.lng == null) {
+      selfMarkerRef.current?.remove();
+      selfMarkerRef.current = null;
+      return;
+    }
     const map = mapInstanceRef.current;
 
     const puckIcon = L.divIcon({
-      className: 'cruizr-gps-icon-wrapper',
+      className: 'bikerwala-gps-icon-wrapper',
       html: `
-        <div class="cruizr-gps-puck">
-          <div class="cruizr-gps-pulse"></div>
-          <div class="cruizr-gps-core"></div>
+        <div class="bikerwala-gps-puck">
+          <div class="bikerwala-gps-pulse"></div>
+          <div class="bikerwala-gps-core"></div>
         </div>
       `,
       iconSize: [52, 52],
@@ -127,9 +157,40 @@ export default function MapComponent({
     if (followMode) {
       map.panTo([myLocation.lat, myLocation.lng], { animate: true, duration: 0.5 });
     }
-  }, [myLocation, followMode]);
+  }, [myLocation, followMode, hasGpsFix]);
 
-  // 4. Render Cruizr Squad Member Coins (Matching screenshot 13.16.04)
+  useEffect(() => {
+    if (!mapInstanceRef.current || !mapFocus || mapFocus === initialMapFocusRef.current) return;
+    mapInstanceRef.current.setView([mapFocus.lat, mapFocus.lng], 13);
+  }, [mapFocus]);
+
+  useEffect(() => {
+    scheduledMarkersRef.current.forEach((marker) => marker.remove());
+    scheduledMarkersRef.current = [];
+    if (!mapInstanceRef.current) return;
+    scheduledRides.forEach((ride) => {
+      const icon = L.divIcon({
+        className: '',
+        html: '<div class="w-8 h-8 rounded-full bg-[#FF5722] border-2 border-white shadow-md flex items-center justify-center text-white text-xs font-bold">R</div>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      const marker = L.marker([ride.destination.lat, ride.destination.lng], { icon, title: ride.title || 'Scheduled ride' });
+      const label = document.createElement('span');
+      label.textContent = ride.title || 'Scheduled ride';
+      marker.bindTooltip(label);
+      marker.on('click', () => onOpenScheduledRide?.(ride));
+      marker.addTo(mapInstanceRef.current);
+      marker.getElement()?.setAttribute('aria-label', ride.title || 'Scheduled ride');
+      scheduledMarkersRef.current.push(marker);
+    });
+    return () => {
+      scheduledMarkersRef.current.forEach((marker) => marker.remove());
+      scheduledMarkersRef.current = [];
+    };
+  }, [scheduledRides, onOpenScheduledRide]);
+
+  // 4. Render Bikerwala Squad Member Coins (Matching screenshot 13.16.04)
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
@@ -144,10 +205,10 @@ export default function MapComponent({
       const isLead = (rider.role || '').toUpperCase() === 'LEAD';
 
       const memberIcon = L.divIcon({
-        className: 'cruizr-member-icon-wrapper',
+        className: 'bikerwala-member-icon-wrapper',
         html: `
-          <div class="cruizr-member-avatar ${isSpeaking ? 'cruizr-speaking-glow' : ''}">
-            ${isLead ? '<span class="cruizr-crown-badge">👑</span>' : ''}
+          <div class="bikerwala-member-avatar ${isSpeaking ? 'bikerwala-speaking-glow' : ''}">
+            ${isLead ? '<span class="bikerwala-crown-badge">👑</span>' : ''}
             <span>${initial}</span>
           </div>
         `,
@@ -210,11 +271,11 @@ export default function MapComponent({
     // Render Intermediate Stop / Break Waypoints (Amber Badges)
     const activeStops = destination?.stops || navigationRoute?.stops || [];
     activeStops.forEach((stop, idx) => {
-      if (stop.lat && stop.lng) {
+      if (Number.isFinite(stop.lat) && Number.isFinite(stop.lng)) {
         const stopIcon = L.divIcon({
-          className: 'cruizr-stop-icon-wrapper',
+          className: 'bikerwala-stop-icon-wrapper',
           html: `
-            <div class="cruizr-stop-pin">
+            <div class="bikerwala-stop-pin">
               <span>${idx + 1}</span>
             </div>
           `,
@@ -231,11 +292,11 @@ export default function MapComponent({
     });
 
     // Google Maps Red Teardrop Destination Pin
-    if (destination?.lat && destination?.lng) {
+    if (Number.isFinite(destination?.lat) && Number.isFinite(destination?.lng)) {
       const destIcon = L.divIcon({
-        className: 'cruizr-dest-icon-wrapper',
+        className: 'bikerwala-dest-icon-wrapper',
         html: `
-          <div class="cruizr-dest-pin">
+          <div class="bikerwala-dest-pin">
             <svg viewBox="0 0 24 32" width="32" height="42">
               <path d="M12 0C5.37 0 0 5.37 0 12C0 21 12 32 12 32C12 32 24 21 24 12C24 5.37 18.63 0 12 0Z" fill="#EA4335" />
               <circle cx="12" cy="11" r="4.5" fill="#FFFFFF" />
@@ -261,7 +322,8 @@ export default function MapComponent({
     }
 
     if (gpxRoute?.trackPoints?.length > 0) {
-      const latLngs = gpxRoute.trackPoints.map((pt) => [pt.lat, pt.lng]);
+      const segments = gpxRoute.trackSegments?.length ? gpxRoute.trackSegments : [gpxRoute.trackPoints];
+      const latLngs = segments.map((segment) => segment.map((pt) => [pt.lat, pt.lng]));
       const polyline = L.polyline(latLngs, {
         color: '#FF5722',
         weight: 5,

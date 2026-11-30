@@ -1,18 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   ArrowUp, ArrowRight, ArrowLeft, Navigation, X, 
   Square, Pause, Play, AlertTriangle, Crosshair, 
-  Sun, Moon, Box, Layers, Music, Droplets, Eye, Zap, 
-  Volume2, Coffee, Fuel
+  Music, Eye, Zap
 } from 'lucide-react';
 import { soundPlayer } from '../utils/audioAlert';
+import MapViewToggle from './MapViewToggle';
 
-export default function CruizrActiveRideHUD({
+export default function BikerwalaActiveRideHUD({
   isActive,
   destination,
   activeRoute,
   currentTurn,
-  mySpeed = 0,
+  mySpeed,
   weather,
   myBattery,
   onStopRide,
@@ -20,22 +20,23 @@ export default function CruizrActiveRideHUD({
   onToggleTraffic,
   onOpenIntercom,
   onOpenMedia,
-  onTriggerSOS
+  onTriggerSOS,
+  mapMode,
+  onChangeMapMode,
+  mapLoading
 }) {
   const [isPaused, setIsPaused] = useState(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
-  const [mapMode3D, setMapMode3D] = useState(false);
-  const [mapTheme, setMapTheme] = useState('Day'); // 'Day' or 'Night'
-  const [skipStop, setSkipStop] = useState(false);
 
   if (!isActive || !destination) return null;
 
-  const currentStop = destination.stops?.find((s, idx) => !skipStop && s.name);
+  const currentStop = destination.stops?.find((s) => s.name);
+  const step = currentTurn?.step;
 
   // Turn maneuver icon helper
   const getTurnIcon = () => {
     if (!currentTurn) return <ArrowUp className="w-6 h-6 text-emerald-600" />;
-    const mod = currentTurn.modifier || '';
+    const mod = step?.modifier || '';
     if (mod.includes('right')) return <ArrowRight className="w-6 h-6 text-emerald-600" />;
     if (mod.includes('left')) return <ArrowLeft className="w-6 h-6 text-emerald-600" />;
     return <ArrowUp className="w-6 h-6 text-emerald-600" />;
@@ -64,26 +65,18 @@ export default function CruizrActiveRideHUD({
         <div className="bg-white/95 backdrop-blur-md rounded-2xl px-3 py-2 shadow-md border border-slate-200/90 flex items-center justify-between text-xs font-bold text-slate-800">
           <div className="flex items-center gap-1.5 truncate">
             <span className="text-amber-500">☀️</span>
-            <span>{weather?.temperature || '28'}°C</span>
+            <span>{weather?.tempC != null ? `${weather.tempC}°C` : 'Weather unavailable'}</span>
             <span className="text-slate-400 font-normal truncate hidden sm:inline">
-              {weather?.description || 'Clear road'}
+              {weather?.condition}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-slate-500 text-[11px] font-semibold flex items-center gap-1">
-              💨 17 km/h <span className="hidden sm:inline">Wind</span>
-            </span>
-            <span className="text-sky-600 text-[11px] font-semibold flex items-center gap-1">
-              🌧️ 10%
-            </span>
-            <span className="flex items-center gap-1 text-[10px] text-emerald-600 font-extrabold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              LIVE
-            </span>
-            {myBattery && (
+            {weather?.windKmh != null && <span className="text-slate-500 text-[11px] font-semibold">💨 {weather.windKmh} km/h</span>}
+            {weather?.rainChance != null && <span className="text-sky-600 text-[11px] font-semibold">🌧️ {weather.rainChance}%</span>}
+            {myBattery != null && (
               <span className="text-slate-600 text-[11px] font-semibold flex items-center gap-0.5">
-                🔋 {myBattery.level}%
+                🔋 {myBattery}%
               </span>
             )}
           </div>
@@ -99,18 +92,17 @@ export default function CruizrActiveRideHUD({
 
             <div className="min-w-0">
               <p className="text-base font-black text-slate-900 leading-tight">
-                {currentTurn ? `${currentTurn.distance} m` : '80 m'}
+                {currentTurn?.distanceToTurn != null ? `${currentTurn.distanceToTurn} m` : 'Ahead'}
               </p>
               <p className="text-xs font-bold text-slate-700 truncate leading-snug">
-                {currentTurn ? currentTurn.instruction : 'Head toward destination'}
-              </p>
-              <p className="text-[10px] font-medium text-slate-400 truncate">
-                ↳ Then continue straight
+                {step?.instruction || 'Follow the calculated route'}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
+            aria-label="End ride"
             onClick={() => setShowEndConfirm(true)}
             className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0 transition"
           >
@@ -124,12 +116,6 @@ export default function CruizrActiveRideHUD({
             <span className="flex items-center gap-1.5 truncate">
               ☕ Stop: {currentStop.name}
             </span>
-            <button
-              onClick={() => setSkipStop(true)}
-              className="text-[11px] underline opacity-90 hover:opacity-100 ml-2 whitespace-nowrap"
-            >
-              Skip
-            </button>
           </div>
         )}
       </div>
@@ -146,18 +132,11 @@ export default function CruizrActiveRideHUD({
 
         <button
           onClick={onToggleTraffic}
-          className="w-11 h-11 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95"
-          title="Toggle Traffic"
+          disabled={mapMode === '3d'}
+          className="w-11 h-11 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 transition active:scale-95 disabled:opacity-50"
+          title={mapMode === '3d' ? 'Traffic is unavailable in 3D view' : 'Toggle Traffic'}
         >
           <Eye className="w-5 h-5" />
-        </button>
-
-        <button
-          onClick={() => soundPlayer.speak('Rain glove swipe active.')}
-          className="w-11 h-11 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-orange-500 hover:bg-slate-50 transition active:scale-95"
-          title="Rain / Glove Mode"
-        >
-          <Droplets className="w-5 h-5" />
         </button>
 
         <button
@@ -179,30 +158,7 @@ export default function CruizrActiveRideHUD({
             <span>➤</span>
             <span>Re-center</span>
           </button>
-          <div className="w-px h-3 bg-slate-200" />
-          <button
-            onClick={() => setMapTheme(t => t === 'Day' ? 'Night' : 'Day')}
-            className="px-2.5 py-1 rounded-full text-[10px] font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1 transition"
-          >
-            {mapTheme === 'Day' ? <Sun className="w-3 h-3 text-amber-500" /> : <Moon className="w-3 h-3 text-indigo-500" />}
-            <span>{mapTheme}</span>
-          </button>
-          <div className="w-px h-3 bg-slate-200" />
-          <button
-            onClick={() => setMapMode3D(m => !m)}
-            className="px-2.5 py-1 rounded-full text-[10px] font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1 transition"
-          >
-            <Box className="w-3 h-3 text-sky-500" />
-            <span>{mapMode3D ? '2D' : '3D'}</span>
-          </button>
-          <div className="w-px h-3 bg-slate-200" />
-          <button
-            onClick={onRecenter}
-            className="px-2.5 py-1 rounded-full text-[10px] font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1 transition"
-          >
-            <Layers className="w-3 h-3 text-slate-500" />
-            <span>Default</span>
-          </button>
+          <MapViewToggle mode={mapMode} onChange={onChangeMapMode} loading={mapLoading} />
         </div>
       </div>
 
@@ -215,10 +171,10 @@ export default function CruizrActiveRideHUD({
           <div className="bg-[#F8FAFC] border border-slate-100 rounded-2xl p-2.5">
             <span className="text-xl">🛣️</span>
             <p className="text-base font-black text-slate-900 mt-1">
-              {activeRoute?.distanceKm || '360'} <span className="text-xs font-bold text-slate-500">km</span>
+              {activeRoute?.distanceKm ?? '—'} <span className="text-xs font-bold text-slate-500">km</span>
             </p>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              Distance Left
+              Route distance
             </p>
           </div>
 
@@ -243,7 +199,7 @@ export default function CruizrActiveRideHUD({
                   stroke="#FF5722"
                   strokeWidth="8"
                   strokeDasharray="251.2"
-                  strokeDashoffset={251.2 - (251.2 * Math.min(mySpeed, 120)) / 120}
+                  strokeDashoffset={251.2 - (251.2 * Math.min(mySpeed ?? 0, 120)) / 120}
                   strokeLinecap="round"
                   className="transition-all duration-300"
                 />
@@ -251,31 +207,20 @@ export default function CruizrActiveRideHUD({
 
               <div className="absolute flex flex-col items-center">
                 <span className="text-2xl font-black text-slate-900 leading-none">
-                  {Math.round(mySpeed)}
+                  {mySpeed == null ? '—' : Math.round(mySpeed)}
                 </span>
                 <span className="text-[10px] font-bold text-slate-400">km/h</span>
               </div>
             </div>
-            <p className="text-[9px] font-bold text-slate-400 mt-0.5">
-              Speed Limit 60 km/h
-            </p>
           </div>
 
           {/* Right: ETA & Time Left */}
           <div className="bg-[#F8FAFC] border border-slate-100 rounded-2xl p-2.5">
-            <div className="flex items-center justify-center gap-1 text-slate-700">
-              <span className="text-xs">🏁</span>
-              <span className="text-xs font-black">9:12 pm</span>
-            </div>
-            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
-              ETA
-            </p>
-            <div className="border-t border-slate-200/80 my-1.5" />
             <p className="text-xs font-black text-slate-900">
-              {activeRoute?.durationMins ? `${Math.floor(activeRoute.durationMins/60)}h ${activeRoute.durationMins%60}m` : '6h 31m'}
+              {activeRoute?.durationMins != null ? `${Math.floor(activeRoute.durationMins/60)}h ${activeRoute.durationMins%60}m` : '—'}
             </p>
             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-              Time Left
+              Route estimate
             </p>
           </div>
         </div>
@@ -296,6 +241,8 @@ export default function CruizrActiveRideHUD({
           {/* Pause / Resume Button */}
           <div className="flex flex-col items-center">
             <button
+              type="button"
+              aria-label={isPaused ? 'Resume ride display' : 'Pause ride display'}
               onClick={handlePauseToggle}
               className="w-16 h-16 rounded-full bg-[#FF5722] hover:bg-[#F4511E] text-white flex items-center justify-center shadow-xl shadow-[#FF5722]/35 active:scale-95 transition"
             >
@@ -307,6 +254,8 @@ export default function CruizrActiveRideHUD({
           {/* SOS Button */}
           <div className="flex flex-col items-center">
             <button
+              type="button"
+              aria-label="Attempt convoy SOS"
               onClick={onTriggerSOS}
               className="w-14 h-14 rounded-full border-2 border-red-500 bg-white hover:bg-red-50 text-red-500 flex items-center justify-center shadow-md active:scale-95 transition"
             >
@@ -329,7 +278,7 @@ export default function CruizrActiveRideHUD({
             RIDE PAUSED
           </h2>
           <p className="text-sm font-semibold text-slate-300 mb-6">
-            Ready to get back on the road?
+            Tracking continues while this screen is open.
           </p>
 
           <button
@@ -350,7 +299,7 @@ export default function CruizrActiveRideHUD({
               End Ride
             </h3>
             <p className="text-sm font-medium text-slate-600 leading-relaxed">
-              Are you sure you want to end this ride for everyone?
+              Are you sure you want to end your ride?
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2">

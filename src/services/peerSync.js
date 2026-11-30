@@ -39,10 +39,10 @@ export class PeerSyncService {
     const cleanName = (myInfo.name || 'rider').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8);
     
     // Stable unique session hash per device
-    let sessionHash = sessionStorage.getItem('motosquad_peer_hash');
+    let sessionHash = sessionStorage.getItem('bikerwala_peer_hash');
     if (!sessionHash) {
       sessionHash = Math.random().toString(36).substring(2, 6);
-      sessionStorage.setItem('motosquad_peer_hash', sessionHash);
+      sessionStorage.setItem('bikerwala_peer_hash', sessionHash);
     }
 
     // Unique Peer ID allowing unlimited squad members

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Play, Square, Navigation, Clock, MapPin, AlertCircle } from 'lucide-react';
 
-export default function CruizrRideRecoveryBanner({
+export default function BikerwalaRideRecoveryBanner({
   savedRide,
   onResume,
   onDiscard

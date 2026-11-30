@@ -1,92 +1,140 @@
-import React, { useState, useEffect } from 'react';
-import { X, Bike, Camera, Plus, Trash2, Check, Sparkles, Wrench } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Bike, Camera, Plus, Trash2 } from 'lucide-react';
 
-export default function CruizrGarageModal({
+export default function BikerwalaGarageModal({
   isOpen,
   onClose,
   onSelectActiveBike
 }) {
-  const [machines, setMachines] = useState(() => {
+  const [garage, setGarage] = useState(() => {
     try {
-      const saved = localStorage.getItem('cruizr_garage_machines');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
+      const saved = localStorage.getItem('bikerwala_garage_machines');
+      const machines = saved ? JSON.parse(saved) : [];
+      if (!Array.isArray(machines)) throw new Error('Invalid garage data');
+      return { machines, loadError: '', saveError: '' };
+    } catch (error) {
+      console.error('Unable to load garage:', error);
+      return { machines: [], loadError: 'Unable to load garage data on this device.', saveError: '' };
     }
   });
+  const { machines, loadError, saveError } = garage;
 
   const [isAddingMachine, setIsAddingMachine] = useState(false);
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
-  const [year, setYear] = useState('2024');
+  const [year, setYear] = useState('');
   const [engineCc, setEngineCc] = useState('');
   const [mileage, setMileage] = useState('');
   const [alias, setAlias] = useState('');
   const [buildStory, setBuildStory] = useState('');
   const [imagePreview, setImagePreview] = useState(null);
+  const [imageError, setImageError] = useState('');
+  const [imageReading, setImageReading] = useState(false);
+  const [formError, setFormError] = useState('');
+  const imageReaderRef = useRef(null);
 
+  useEffect(() => () => imageReaderRef.current?.abort(), []);
   useEffect(() => {
-    localStorage.setItem('cruizr_garage_machines', JSON.stringify(machines));
-  }, [machines]);
+    if (!isOpen) {
+      imageReaderRef.current?.abort();
+      setImageReading(false);
+    }
+  }, [isOpen]);
+
+  const persistMachines = (updated) => {
+    try {
+      localStorage.setItem('bikerwala_garage_machines', JSON.stringify(updated));
+      setGarage({ machines: updated, loadError: '', saveError: '' });
+      return true;
+    } catch (error) {
+      console.error('Unable to save garage:', error);
+      setGarage((current) => ({ ...current, saveError: 'Unable to save garage changes on this device.' }));
+      return false;
+    }
+  };
 
   if (!isOpen) return null;
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setImagePreview(reader.result);
-      reader.readAsDataURL(file);
+    if (!file) return;
+    imageReaderRef.current?.abort();
+    setImagePreview(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 300 * 1024) {
+      setImageReading(false);
+      setImageError('Choose a JPEG, PNG or WebP image up to 300 KB.');
+      e.target.value = '';
+      return;
     }
+    setImageError('');
+    setImageReading(true);
+    const reader = new FileReader();
+    imageReaderRef.current = reader;
+    reader.onload = () => {
+      setImagePreview(reader.result);
+      setImageReading(false);
+    };
+    reader.onerror = () => {
+      console.error('Unable to read machine photo:', reader.error);
+      setImageError('Unable to read this image. Please try another.');
+      setImageReading(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveMachine = (e) => {
     e?.preventDefault();
-    if (!brand.trim() || !model.trim()) return;
+    if (!brand.trim() || !model.trim() || !year.trim() || imageReading || loadError) return;
+    if (!/^\d{4}$/.test(year.trim())) {
+      setFormError('Enter a four-digit year.');
+      return;
+    }
+    setFormError('');
 
     const newMachine = {
-      id: `bike-${Date.now()}`,
+      id: `bike-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       brand: brand.trim(),
       model: model.trim(),
-      year: year.trim() || '2024',
-      engineCc: engineCc.trim() || '650cc',
-      mileage: mileage.trim() || '0',
-      alias: alias.trim() || `${brand} ${model}`,
+      year: year.trim(),
+      engineCc: engineCc.trim(),
+      mileage: mileage.trim(),
+      alias: alias.trim() || `${brand.trim()} ${model.trim()}`,
       buildStory: buildStory.trim(),
       image: imagePreview
     };
 
-    const updated = [newMachine, ...machines];
-    setMachines(updated);
+    if (!persistMachines([newMachine, ...machines])) return;
     onSelectActiveBike?.(newMachine);
 
     // Reset Form
     setIsAddingMachine(false);
     setBrand('');
     setModel('');
-    setYear('2024');
+    setYear('');
     setEngineCc('');
     setMileage('');
     setAlias('');
     setBuildStory('');
     setImagePreview(null);
+    setImageError('');
   };
 
   const handleDeleteMachine = (id, e) => {
     e.stopPropagation();
-    const filtered = machines.filter(m => m.id !== id);
-    setMachines(filtered);
+    persistMachines(machines.filter(m => m.id !== id));
   };
 
   return (
-    <div className="fixed inset-0 z-[700] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div className={`fixed inset-0 z-[700] flex justify-center ${isAddingMachine ? 'bg-white' : 'bg-black/60 backdrop-blur-sm items-end sm:items-center sm:p-4'}`}>
       <div 
-        className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in slide-in-from-bottom duration-200"
+        className={`w-full max-w-md bg-white flex flex-col shadow-2xl border border-slate-100 overflow-hidden ${isAddingMachine ? 'h-full' : 'rounded-t-3xl sm:rounded-3xl max-h-[92vh] animate-in slide-in-from-bottom duration-200'}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Bar */}
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <button 
+            type="button"
+            aria-label={isAddingMachine ? 'Back to garage' : 'Close garage'}
             onClick={() => {
               if (isAddingMachine) setIsAddingMachine(false);
               else onClose();
@@ -103,7 +151,7 @@ export default function CruizrGarageModal({
           {isAddingMachine ? (
             <button
               onClick={handleSaveMachine}
-              disabled={!brand.trim() || !model.trim()}
+              disabled={!brand.trim() || !model.trim() || !year.trim() || imageReading || Boolean(loadError)}
               className="px-4 py-1.5 rounded-full bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-bold transition disabled:opacity-50"
             >
               Save
@@ -111,6 +159,7 @@ export default function CruizrGarageModal({
           ) : (
             <button
               onClick={() => setIsAddingMachine(true)}
+              disabled={Boolean(loadError)}
               className="w-8 h-8 rounded-full bg-orange-50 border border-orange-100 flex items-center justify-center text-[#FF5722] hover:bg-orange-100 transition"
               title="Add Bike"
             >
@@ -121,8 +170,9 @@ export default function CruizrGarageModal({
 
         {/* Scrollable Body */}
         <div className="p-5 overflow-y-auto space-y-4">
-          {isAddingMachine ? (
-            /* Cruizr Add Machine Form matching screenshot 13.15.59 */
+          {(loadError || saveError) && <p role="alert" className="text-xs text-red-600">{loadError || saveError}</p>}
+          {loadError ? null : isAddingMachine ? (
+            /* Bikerwala Add Machine Form matching screenshot 13.15.59 */
             <form onSubmit={handleSaveMachine} className="space-y-4">
               <h4 className="text-sm font-bold text-slate-900 tracking-tight">Machine Details</h4>
 
@@ -130,11 +180,12 @@ export default function CruizrGarageModal({
                 {/* Left: Brand, Model, Year */}
                 <div className="space-y-3">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                    <label htmlFor="machine-brand" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                       BRAND *
                     </label>
                     <input
                       type="text"
+                      id="machine-brand"
                       placeholder="e.g. Ducati"
                       value={brand}
                       onChange={(e) => setBrand(e.target.value)}
@@ -144,11 +195,12 @@ export default function CruizrGarageModal({
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                    <label htmlFor="machine-model" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                       MODEL *
                     </label>
                     <input
                       type="text"
+                      id="machine-model"
                       placeholder="e.g. Panigale"
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
@@ -158,11 +210,13 @@ export default function CruizrGarageModal({
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                    <label htmlFor="machine-year" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                       YEAR *
                     </label>
                     <input
                       type="text"
+                      id="machine-year"
+                      inputMode="numeric"
                       placeholder="2024"
                       value={year}
                       onChange={(e) => setYear(e.target.value)}
@@ -174,9 +228,9 @@ export default function CruizrGarageModal({
 
                 {/* Right: Upload Photo Box */}
                 <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                     IMAGE
-                  </label>
+                  </span>
                   <label className="w-full h-[155px] border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center p-2 cursor-pointer hover:border-[#FF5722] hover:bg-orange-50/20 transition overflow-hidden relative">
                     {imagePreview ? (
                       <img src={imagePreview} alt="Preview" className="w-full h-full object-cover rounded-xl" />
@@ -186,18 +240,21 @@ export default function CruizrGarageModal({
                         <span className="text-xs font-semibold">Upload</span>
                       </div>
                     )}
-                    <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                    <input type="file" aria-label="Machine photo" accept="image/jpeg,image/png,image/webp" onChange={handleImageUpload} className="sr-only" />
                   </label>
+                  <p className="mt-1 text-[10px] text-slate-500">JPEG, PNG or WebP up to 300 KB</p>
+                  {imageError && <p role="alert" className="mt-1 text-xs text-red-600">{imageError}</p>}
                 </div>
               </div>
 
               {/* Engine CC */}
               <div>
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label htmlFor="machine-engine" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                   ENGINE CC
                 </label>
                 <input
                   type="text"
+                  id="machine-engine"
                   placeholder="e.g. 1000cc"
                   value={engineCc}
                   onChange={(e) => setEngineCc(e.target.value)}
@@ -208,11 +265,12 @@ export default function CruizrGarageModal({
               {/* Mileage & Alias */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label htmlFor="machine-mileage" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                     MILEAGE (KM)
                   </label>
                   <input
                     type="text"
+                    id="machine-mileage"
                     placeholder="e.g. 4500"
                     value={mileage}
                     onChange={(e) => setMileage(e.target.value)}
@@ -220,11 +278,12 @@ export default function CruizrGarageModal({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  <label htmlFor="machine-alias" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                     CUSTOM ALIAS
                   </label>
                   <input
                     type="text"
+                    id="machine-alias"
                     placeholder="e.g. The Beast"
                     value={alias}
                     onChange={(e) => setAlias(e.target.value)}
@@ -235,10 +294,11 @@ export default function CruizrGarageModal({
 
               {/* Build Story */}
               <div>
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                <label htmlFor="machine-story" className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                   BUILD STORY
                 </label>
                 <textarea
+                  id="machine-story"
                   rows={3}
                   placeholder="Modifications, parts breakdown, or your journey with this machine..."
                   value={buildStory}
@@ -246,16 +306,17 @@ export default function CruizrGarageModal({
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#FF5722] focus:bg-white transition resize-none"
                 />
               </div>
+              {formError && <p role="alert" className="text-xs text-red-600">{formError}</p>}
             </form>
           ) : machines.length === 0 ? (
-            /* Cruizr Empty Garage State */
+            /* Bikerwala Empty Garage State */
             <div className="py-12 flex flex-col items-center justify-center text-center">
               <div className="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
                 <Bike className="w-10 h-10" />
               </div>
               <h4 className="text-sm font-bold text-slate-900">Your Garage is Empty</h4>
               <p className="text-xs text-slate-500 mt-1 max-w-xs">
-                Add your motorcycle to display its specs, photo, and build story to your convoy squad!
+                Add your motorcycle's specs, photo and build story on this device.
               </p>
               <button
                 onClick={() => setIsAddingMachine(true)}
@@ -271,11 +332,10 @@ export default function CruizrGarageModal({
               {machines.map((machine) => (
                 <div
                   key={machine.id}
-                  onClick={() => onSelectActiveBike?.(machine)}
-                  className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm hover:shadow-md transition cursor-pointer relative"
+                  className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm hover:shadow-md transition relative"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <button type="button" onClick={() => onSelectActiveBike?.(machine)} aria-label={`Select ${machine.alias || `${machine.brand} ${machine.model}`} as active bike`} className="flex items-center gap-3 min-w-0 text-left">
                       {machine.image ? (
                         <img 
                           src={machine.image} 
@@ -306,10 +366,11 @@ export default function CruizrGarageModal({
                           )}
                         </div>
                       </div>
-                    </div>
+                    </button>
 
                     <button
                       onClick={(e) => handleDeleteMachine(machine.id, e)}
+                      aria-label={`Remove ${machine.alias || `${machine.brand} ${machine.model}`}`}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition"
                       title="Remove Bike"
                     >

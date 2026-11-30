@@ -14,7 +14,7 @@ import {
   updateDoc,
   serverTimestamp
 } from 'firebase/firestore';
-import { getActiveFirebaseConfig } from '../config/firebase';
+import { getActiveFirebaseConfig } from '../config/firebase.js';
 
 // Centralized Cloud Sync Service for Multi-Day Trips, Cloud Telemetry, and Archive
 export class CloudSyncService {
@@ -62,7 +62,7 @@ export class CloudSyncService {
       }
       this.db = getFirestore(this.app);
       this.isConfigured = true;
-      localStorage.setItem('motosquad_firebase_config', JSON.stringify(config));
+      localStorage.setItem('bikerwala_firebase_config', JSON.stringify(config));
       this.onStatusChange?.('CONFIGURED');
       return true;
     } catch (err) {
@@ -75,6 +75,7 @@ export class CloudSyncService {
 
   // Connect to room in cloud
   connectRoom(roomCode, riderId, callbacks) {
+    this.disconnect();
     this.roomCode = roomCode.trim().toUpperCase();
     this.riderId = riderId;
     this.onRidersUpdate = callbacks.onRidersUpdate;
@@ -130,6 +131,8 @@ export class CloudSyncService {
   // Sync rider's current telemetry to cloud
   async syncLocation(locationData) {
     if (!this.roomCode || !this.riderId) return;
+    const roomCode = this.roomCode;
+    const riderId = this.riderId;
 
     const payload = {
       ...locationData,
@@ -138,22 +141,23 @@ export class CloudSyncService {
 
     if (!this.isConfigured || !this.db || !navigator.onLine) {
       // Queue offline for flushing when 4G returns
-      this.offlineQueue.push({ type: 'LOCATION', payload });
+      this.offlineQueue.push({ type: 'LOCATION', payload, roomCode, riderId });
       if (this.offlineQueue.length > 50) this.offlineQueue.shift();
       return;
     }
 
     try {
-      const riderDocRef = doc(this.db, 'rooms', this.roomCode, 'riders', this.riderId);
+      const riderDocRef = doc(this.db, 'rooms', roomCode, 'riders', riderId);
       await setDoc(riderDocRef, payload, { merge: true });
     } catch (e) {
-      this.offlineQueue.push({ type: 'LOCATION', payload });
+      this.offlineQueue.push({ type: 'LOCATION', payload, roomCode, riderId });
     }
   }
 
   // Broadcast a quick action signal to the cloud
   async sendSignal(signal) {
     if (!this.roomCode) return;
+    const roomCode = this.roomCode;
 
     const payload = {
       ...signal,
@@ -161,15 +165,15 @@ export class CloudSyncService {
     };
 
     if (!this.isConfigured || !this.db || !navigator.onLine) {
-      this.offlineQueue.push({ type: 'SIGNAL', payload });
+      this.offlineQueue.push({ type: 'SIGNAL', payload, roomCode });
       return;
     }
 
     try {
-      const signalsCol = collection(this.db, 'rooms', this.roomCode, 'signals');
+      const signalsCol = collection(this.db, 'rooms', roomCode, 'signals');
       await addDoc(signalsCol, payload);
     } catch (e) {
-      this.offlineQueue.push({ type: 'SIGNAL', payload });
+      this.offlineQueue.push({ type: 'SIGNAL', payload, roomCode });
     }
   }
 
@@ -182,9 +186,9 @@ export class CloudSyncService {
     };
 
     // Save to local archive always
-    const localHistory = JSON.parse(localStorage.getItem('motosquad_cloud_trips_local') || '[]');
+    const localHistory = JSON.parse(localStorage.getItem('bikerwala_cloud_trips_local') || '[]');
     localHistory.unshift(tripRecord);
-    localStorage.setItem('motosquad_cloud_trips_local', JSON.stringify(localHistory.slice(0, 30)));
+    localStorage.setItem('bikerwala_cloud_trips_local', JSON.stringify(localHistory.slice(0, 30)));
 
     if (this.isConfigured && this.db && this.roomCode) {
       try {
@@ -200,7 +204,7 @@ export class CloudSyncService {
 
   // Fetch all archived multi-day trips for this room
   async fetchArchivedTrips() {
-    const localHistory = JSON.parse(localStorage.getItem('motosquad_cloud_trips_local') || '[]');
+    const localHistory = JSON.parse(localStorage.getItem('bikerwala_cloud_trips_local') || '[]');
 
     if (!this.isConfigured || !this.db || !this.roomCode) {
       return localHistory;
@@ -229,40 +233,51 @@ export class CloudSyncService {
     };
 
     // Save to local cache
-    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
-    localRides.unshift({ id: 'local-' + Date.now(), ...scheduledRecord });
-    localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(localRides));
+    const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const localRides = JSON.parse(localStorage.getItem('bikerwala_scheduled_rides') || '[]');
+    localRides.unshift({ id: localId, ...scheduledRecord });
+    localStorage.setItem('bikerwala_scheduled_rides', JSON.stringify(localRides));
 
     if (this.isConfigured && this.db && this.roomCode) {
       try {
         const scheduleCol = collection(this.db, 'rooms', this.roomCode, 'scheduledRides');
         const docRef = await addDoc(scheduleCol, scheduledRecord);
-        return { success: true, id: docRef.id };
+        const latestRides = JSON.parse(localStorage.getItem('bikerwala_scheduled_rides') || '[]');
+        localStorage.setItem('bikerwala_scheduled_rides', JSON.stringify(
+          latestRides.map((ride) => ride.id === localId ? { ...ride, id: docRef.id } : ride)
+        ));
+        return { success: true, id: docRef.id, storage: 'cloud' };
       } catch (err) {
         console.warn('Cloud scheduleRide error:', err);
       }
     }
-    return { success: true, id: 'local-' + Date.now() };
+    return { success: true, id: localId, storage: 'local' };
   }
 
   // Fetch all upcoming scheduled rides for this room
   async fetchScheduledRides() {
-    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+    const roomCode = this.roomCode || 'GENERAL';
+    const allLocalRides = JSON.parse(localStorage.getItem('bikerwala_scheduled_rides') || '[]');
+    const localRides = allLocalRides.filter((ride) => (ride.roomCode || 'GENERAL') === roomCode);
 
     if (!this.isConfigured || !this.db || !this.roomCode) {
       return localRides;
     }
 
     try {
-      const scheduleCol = collection(this.db, 'rooms', this.roomCode, 'scheduledRides');
+      const scheduleCol = collection(this.db, 'rooms', roomCode, 'scheduledRides');
       const q = query(scheduleCol, orderBy('departureTime', 'asc'), limit(20));
       const snap = await getDocs(q);
       const cloudRides = [];
-      snap.forEach((d) => cloudRides.push({ id: d.id, ...d.data() }));
+      snap.forEach((d) => cloudRides.push({ ...d.data(), id: d.id, roomCode }));
 
       if (cloudRides.length > 0) {
-        localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(cloudRides));
-        return cloudRides;
+        const latestRides = JSON.parse(localStorage.getItem('bikerwala_scheduled_rides') || '[]');
+        const otherRooms = latestRides.filter((ride) => (ride.roomCode || 'GENERAL') !== roomCode);
+        const localOnly = latestRides.filter((ride) => (ride.roomCode || 'GENERAL') === roomCode && ride.id?.startsWith('local-'));
+        const merged = [...cloudRides, ...localOnly];
+        localStorage.setItem('bikerwala_scheduled_rides', JSON.stringify([...otherRooms, ...merged]));
+        return merged;
       }
       return localRides;
     } catch (e) {
@@ -276,7 +291,7 @@ export class CloudSyncService {
     if (!rideId || !riderName) return;
 
     // Update local cache
-    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+    const localRides = JSON.parse(localStorage.getItem('bikerwala_scheduled_rides') || '[]');
     const ride = localRides.find((r) => r.id === rideId);
     if (ride) {
       const rsvps = new Set(ride.rsvps || []);
@@ -286,7 +301,7 @@ export class CloudSyncService {
         rsvps.add(riderName);
       }
       ride.rsvps = Array.from(rsvps);
-      localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(localRides));
+      localStorage.setItem('bikerwala_scheduled_rides', JSON.stringify(localRides));
     }
 
     if (this.isConfigured && this.db && this.roomCode && !rideId.startsWith('local-')) {
@@ -304,9 +319,9 @@ export class CloudSyncService {
   async deleteScheduledRide(rideId) {
     if (!rideId) return;
 
-    const localRides = JSON.parse(localStorage.getItem('motosquad_scheduled_rides') || '[]');
+    const localRides = JSON.parse(localStorage.getItem('bikerwala_scheduled_rides') || '[]');
     const filtered = localRides.filter((r) => r.id !== rideId);
-    localStorage.setItem('motosquad_scheduled_rides', JSON.stringify(filtered));
+    localStorage.setItem('bikerwala_scheduled_rides', JSON.stringify(filtered));
 
     if (this.isConfigured && this.db && this.roomCode && !rideId.startsWith('local-')) {
       try {
@@ -326,18 +341,18 @@ export class CloudSyncService {
       ...plan,
       updatedAt: Date.now(),
       createdAt: plan.createdAt || Date.now(),
-      roomCode: this.roomCode || 'CRZ-DEFAULT'
+      roomCode: this.roomCode || 'BW-DEFAULT'
     };
 
     // 1. Save locally
-    const localPlans = JSON.parse(localStorage.getItem('cruizr_trip_plans') || '[]');
+    const localPlans = JSON.parse(localStorage.getItem('bikerwala_trip_plans') || '[]');
     const existingIdx = localPlans.findIndex((p) => p.id === plan.id);
     if (existingIdx >= 0) {
       localPlans[existingIdx] = planData;
     } else {
       localPlans.unshift(planData);
     }
-    localStorage.setItem('cruizr_trip_plans', JSON.stringify(localPlans));
+    localStorage.setItem('bikerwala_trip_plans', JSON.stringify(localPlans));
 
     // 2. Sync to Firestore if configured
     if (this.isConfigured && this.db) {
@@ -349,24 +364,24 @@ export class CloudSyncService {
         if (plan.id && !plan.id.startsWith('local-')) {
           const docRef = doc(collectionPath, plan.id);
           await setDoc(docRef, planData, { merge: true });
-          return { success: true, id: plan.id };
+          return { success: true, id: plan.id, storage: 'cloud' };
         } else {
           const docRef = await addDoc(collectionPath, planData);
           planData.id = docRef.id;
           // update local copy with firestore ID
-          localStorage.setItem('cruizr_trip_plans', JSON.stringify(localPlans));
-          return { success: true, id: docRef.id };
+          localStorage.setItem('bikerwala_trip_plans', JSON.stringify(localPlans));
+          return { success: true, id: docRef.id, storage: 'cloud' };
         }
       } catch (err) {
         console.warn('Cloud saveTripPlan error:', err);
       }
     }
-    return { success: true, id: plan.id || 'local-' + Date.now() };
+    return { success: true, id: plan.id || 'local-' + Date.now(), storage: 'local' };
   }
 
   // Fetch all Saved Trip Plans (Cloud + Local)
   async fetchTripPlans() {
-    const localPlans = JSON.parse(localStorage.getItem('cruizr_trip_plans') || '[]');
+    const localPlans = JSON.parse(localStorage.getItem('bikerwala_trip_plans') || '[]');
 
     if (!this.isConfigured || !this.db) {
       return localPlans;
@@ -388,7 +403,7 @@ export class CloudSyncService {
         localPlans.forEach(p => map.set(p.id, p));
         cloudPlans.forEach(p => map.set(p.id, p));
         const merged = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        localStorage.setItem('cruizr_trip_plans', JSON.stringify(merged));
+        localStorage.setItem('bikerwala_trip_plans', JSON.stringify(merged));
         return merged;
       }
       return localPlans;
@@ -400,11 +415,11 @@ export class CloudSyncService {
 
   // Delete a Trip Plan
   async deleteTripPlan(tripId) {
-    if (!tripId) return;
+    if (!tripId) throw new Error('Trip ID is required');
 
-    const localPlans = JSON.parse(localStorage.getItem('cruizr_trip_plans') || '[]');
+    const localPlans = JSON.parse(localStorage.getItem('bikerwala_trip_plans') || '[]');
     const filtered = localPlans.filter((p) => p.id !== tripId);
-    localStorage.setItem('cruizr_trip_plans', JSON.stringify(filtered));
+    localStorage.setItem('bikerwala_trip_plans', JSON.stringify(filtered));
 
     if (this.isConfigured && this.db && !tripId.startsWith('local-')) {
       try {
@@ -412,9 +427,11 @@ export class CloudSyncService {
           ? doc(this.db, 'rooms', this.roomCode, 'tripPlans', tripId)
           : doc(this.db, 'tripPlans', tripId);
         await deleteDoc(docRef);
+        return { storage: 'cloud' };
       } catch (e) {
         console.warn('deleteTripPlan error:', e);
       }
+      return { storage: 'local' };
     }
   }
 
@@ -426,21 +443,30 @@ export class CloudSyncService {
     this.offlineQueue = [];
 
     for (const item of queue) {
+      if (item.type === 'SIGNAL' && Date.now() - item.payload.timestamp > 20000) {
+        console.warn('Expired convoy signal was not sent.');
+        continue;
+      }
       try {
         if (item.type === 'LOCATION') {
-          const riderDocRef = doc(this.db, 'rooms', this.roomCode, 'riders', this.riderId);
+          const riderDocRef = doc(this.db, 'rooms', item.roomCode, 'riders', item.riderId);
           await setDoc(riderDocRef, item.payload, { merge: true });
         } else if (item.type === 'SIGNAL') {
-          const signalsCol = collection(this.db, 'rooms', this.roomCode, 'signals');
+          const signalsCol = collection(this.db, 'rooms', item.roomCode, 'signals');
           await addDoc(signalsCol, item.payload);
         }
-      } catch (e) {}
+      } catch (error) {
+        console.warn('Unable to flush queued convoy update:', error);
+        this.offlineQueue.push(item);
+      }
     }
   }
 
   disconnect() {
     if (this.unsubRiders) this.unsubRiders();
     if (this.unsubSignals) this.unsubSignals();
+    this.unsubRiders = null;
+    this.unsubSignals = null;
     this.isConnected = false;
   }
 }

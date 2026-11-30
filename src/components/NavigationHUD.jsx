@@ -59,14 +59,14 @@ export default function NavigationHUD({
                     {distanceToTurn}
                   </span>
                   <span className="text-[10px] text-gray-400 font-extrabold uppercase">
-                    {activeRoute.distanceKm} KM REMAINING
+                    {activeRoute.distanceKm} KM ROUTE
                   </span>
                 </div>
                 <div className="text-xs font-bold text-white truncate drop-shadow-sm">
                   {step?.instruction || 'Follow route to destination'}
                 </div>
                 <div className="text-[10px] text-emerald-400 font-mono font-bold">
-                  ETA: ~{activeRoute.durationMins} mins
+                  Route estimate: ~{activeRoute.durationMins} mins
                 </div>
               </div>
             </div>

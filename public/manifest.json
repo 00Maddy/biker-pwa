@@ -1,6 +1,6 @@
 {
-  "name": "MotoSquad - Biker Companion",
-  "short_name": "MotoSquad",
+  "name": "Bikerwala - Biker Companion",
+  "short_name": "Bikerwala",
   "description": "Real-time GPS squad tracker, route follower and emergency signal intercom for bikers.",
   "start_url": "./",
   "scope": "./",

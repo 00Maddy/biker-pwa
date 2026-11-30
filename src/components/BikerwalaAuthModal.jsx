@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { X, Eye, EyeOff, Lock, User, Mail, ShieldCheck } from 'lucide-react';
-import { firebaseAuth } from '../services/firebaseAuth';
+import { useAuth } from '../contexts/AuthContext';
 
-export default function CruizrAuthModal({
+export default function BikerwalaAuthModal({
   isOpen,
   isLaunchScreen = false,
   onClose,
   onAuthSuccess
 }) {
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, continueAsGuest } = useAuth();
+
   // Mode: 'register' (Join the Pack) or 'login' (Sign In)
   const [authMode, setAuthMode] = useState('login');
 
@@ -27,13 +29,7 @@ export default function CruizrAuthModal({
 
   const handleInstantGuest = (nameOverride) => {
     const rawName = nameOverride || `${firstName} ${lastName}`.trim() || email.split('@')[0] || 'Rider';
-    const guestUser = {
-      uid: `rider-${Date.now()}`,
-      displayName: rawName,
-      email: email.trim() || '',
-      isGuest: true,
-      loginTime: Date.now()
-    };
+    const guestUser = continueAsGuest(rawName, email.trim());
     onAuthSuccess(guestUser);
     if (onClose) onClose();
   };
@@ -42,15 +38,13 @@ export default function CruizrAuthModal({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const user = await firebaseAuth.signInWithGoogle();
+      const user = await signInWithGoogle();
       if (user) {
         onAuthSuccess(user);
         if (onClose) onClose();
       }
     } catch (err) {
-      console.warn('Google sign-in caught (falling back to instant guest):', err);
-      // Auto-fallback so rider is never trapped by auth/unauthorized-domain on Vercel
-      handleInstantGuest(email.split('@')[0] || 'Google Rider');
+      setErrorMsg(err.message || 'Google sign-in failed. Please try again or continue as a guest.');
     } finally {
       setLoading(false);
     }
@@ -59,29 +53,28 @@ export default function CruizrAuthModal({
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     if (!agreeTerms) {
-      setErrorMsg('Please agree to Cruizr Terms of Service & Privacy Policy.');
+      setErrorMsg('Please agree to Bikerwala Terms of Service & Privacy Policy.');
       return;
     }
     setLoading(true);
     setErrorMsg(null);
     try {
       if (email.trim() && password.length >= 6) {
-        try {
-          const user = await firebaseAuth.registerWithEmail(
-            email.trim(), 
-            password, 
-            `${firstName} ${lastName}`.trim() || 'Rider'
-          );
-          if (user) {
-            onAuthSuccess(user);
-            if (onClose) onClose();
-            return;
-          }
-        } catch (authErr) {
-          console.warn('Firebase registration note (creating local session):', authErr);
+        const user = await signUpWithEmail(
+          email.trim(),
+          password,
+          `${firstName} ${lastName}`.trim() || 'Rider'
+        );
+        if (user) {
+          onAuthSuccess(user);
+          if (onClose) onClose();
+          return;
         }
+      } else {
+        setErrorMsg('Enter a valid email address and a password with at least 6 characters.');
       }
-      handleInstantGuest();
+    } catch (authErr) {
+      setErrorMsg(authErr.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -90,25 +83,20 @@ export default function CruizrAuthModal({
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (!agreeTerms) {
-      setErrorMsg('Please agree to Cruizr Terms of Service & Privacy Policy.');
+      setErrorMsg('Please agree to Bikerwala Terms of Service & Privacy Policy.');
       return;
     }
     setLoading(true);
     setErrorMsg(null);
     try {
-      if (email.trim() && password.length >= 6) {
-        try {
-          const user = await firebaseAuth.signInWithEmail(email.trim(), password);
-          if (user) {
-            onAuthSuccess(user);
-            if (onClose) onClose();
-            return;
-          }
-        } catch (authErr) {
-          console.warn('Firebase login note (creating local session):', authErr);
-        }
+      const user = await signInWithEmail(email.trim(), password);
+      if (user) {
+        onAuthSuccess(user);
+        if (onClose) onClose();
+        return;
       }
-      handleInstantGuest();
+    } catch (authErr) {
+      setErrorMsg(authErr.message || 'Sign-in failed. Please check your credentials and try again.');
     } finally {
       setLoading(false);
     }
@@ -124,7 +112,7 @@ export default function CruizrAuthModal({
         className="w-full max-w-sm bg-[#161824] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Dark Banner with Chopper Motorcycle Illustration matching Cruizr screenshot */}
+        {/* Top Dark Banner with Chopper Motorcycle Illustration matching Bikerwala screenshot */}
         <div className="relative w-full h-44 bg-[#161824] flex items-center justify-center p-2">
           {!isLaunchScreen && onClose && (
             <button
@@ -201,7 +189,7 @@ export default function CruizrAuthModal({
           </div>
 
           {authMode === 'register' ? (
-            /* 1. Cruizr REGISTER SCREEN matching screenshot 13.16.06 (1) */
+            /* 1. Bikerwala REGISTER SCREEN matching screenshot 13.16.06 (1) */
             <form onSubmit={handleRegisterSubmit} className="space-y-3">
               <div className="text-center">
                 <h3 className="text-xl font-black text-slate-900 tracking-tight leading-tight">
@@ -292,13 +280,13 @@ export default function CruizrAuthModal({
               <div className="flex items-start gap-2 pt-0.5">
                 <input
                   type="checkbox"
-                  id="cruizr-terms-register"
+                  id="bikerwala-terms-register"
                   checked={agreeTerms}
                   onChange={(e) => setAgreeTerms(e.target.checked)}
                   className="w-4 h-4 mt-0.5 rounded accent-[#FF5722]"
                 />
-                <label htmlFor="cruizr-terms-register" className="text-[11px] text-slate-600 leading-tight">
-                  I agree to Cruizr's <span className="text-[#FF5722] font-semibold underline">Terms of Service</span> & <span className="text-[#FF5722] font-semibold underline">Privacy Policy</span>
+                <label htmlFor="bikerwala-terms-register" className="text-[11px] text-slate-600 leading-tight">
+                  I agree to Bikerwala's <span className="text-[#FF5722] font-semibold underline">Terms of Service</span> & <span className="text-[#FF5722] font-semibold underline">Privacy Policy</span>
                 </label>
               </div>
 
@@ -316,7 +304,7 @@ export default function CruizrAuthModal({
               </button>
             </form>
           ) : (
-            /* 2. Cruizr LOGIN / SIGN IN SCREEN matching screenshot 13.16.07 */
+            /* 2. Bikerwala LOGIN / SIGN IN SCREEN matching screenshot 13.16.07 */
             <form onSubmit={handleLoginSubmit} className="space-y-3">
               {/* Email */}
               <div>
@@ -378,13 +366,13 @@ export default function CruizrAuthModal({
               <div className="flex items-start gap-2 pt-0.5">
                 <input
                   type="checkbox"
-                  id="cruizr-terms-login"
+                  id="bikerwala-terms-login"
                   checked={agreeTerms}
                   onChange={(e) => setAgreeTerms(e.target.checked)}
                   className="w-4 h-4 mt-0.5 rounded accent-[#FF5722]"
                 />
-                <label htmlFor="cruizr-terms-login" className="text-[11px] text-slate-600 leading-tight">
-                  I agree to Cruizr's <span className="text-[#FF5722] font-semibold underline">Terms of Service</span> & <span className="text-[#FF5722] font-semibold underline">Privacy Policy</span>
+                <label htmlFor="bikerwala-terms-login" className="text-[11px] text-slate-600 leading-tight">
+                  I agree to Bikerwala's <span className="text-[#FF5722] font-semibold underline">Terms of Service</span> & <span className="text-[#FF5722] font-semibold underline">Privacy Policy</span>
                 </label>
               </div>
 

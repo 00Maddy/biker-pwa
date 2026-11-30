@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   X, Users, QrCode, Copy, Check, Share2, Shield, Navigation, 
   ArrowRight, Radio, UserPlus, Compass, AlertTriangle, Play
 } from 'lucide-react';
 
-export default function CruizrConvoyModal({
+export default function BikerwalaConvoyModal({
   isOpen,
   onClose,
   roomCode,
@@ -14,6 +14,7 @@ export default function CruizrConvoyModal({
   onJoinRoom,
   onOpenGpxPlanner,
   onOpenTripPlanner,
+  initialTab = 'convoy',
   separationDistance,
   setSeparationDistance
 }) {
@@ -22,6 +23,10 @@ export default function CruizrConvoyModal({
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [showQr, setShowQr] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setActiveTab(initialTab);
+  }, [isOpen, initialTab]);
 
   const inviteUrl = `${window.location.origin}/?room=${roomCode}`;
 
@@ -35,8 +40,8 @@ export default function CruizrConvoyModal({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Cruizr Convoy Ride: ${roomCode}`,
-          text: `Join our live motorcycle convoy on Cruizr with code: ${roomCode}`,
+          title: `Bikerwala Convoy Ride: ${roomCode}`,
+          text: `Join our live motorcycle convoy on Bikerwala with code: ${roomCode}`,
           url: inviteUrl
         });
       } catch (err) {
@@ -65,7 +70,7 @@ export default function CruizrConvoyModal({
 
   if (!isOpen) return null;
 
-  const riderList = Array.from(riders?.values?.() || []);
+  const riderList = Array.from(riders?.values?.() || []).filter((rider) => !rider.isSelf);
 
   return (
     <div className="fixed inset-0 z-[700] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -76,6 +81,8 @@ export default function CruizrConvoyModal({
         {/* Header */}
         <div className="bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <button 
+            type="button"
+            aria-label="Close convoy"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
           >
@@ -107,7 +114,7 @@ export default function CruizrConvoyModal({
         {/* Scrollable Content */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {activeTab === 'join' ? (
-            /* Cruizr Join Private Ride matching screenshot 13.15.55 */
+            /* Bikerwala Join Private Ride matching screenshot 13.15.55 */
             <form onSubmit={handleJoinByCode} className="space-y-4">
               <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center text-[#FF5722] mb-1">
@@ -136,7 +143,7 @@ export default function CruizrConvoyModal({
                 <button
                   type="submit"
                   disabled={!inputCode.trim()}
-                  className="w-full cruizr-button-primary py-3.5 text-xs font-bold shadow-md shadow-[#FF5722]/30 flex items-center justify-center gap-1.5 transition active:scale-98 disabled:opacity-50"
+                  className="w-full bikerwala-button-primary py-3.5 text-xs font-bold shadow-md shadow-[#FF5722]/30 flex items-center justify-center gap-1.5 transition active:scale-98 disabled:opacity-50"
                 >
                   <span>Join Ride</span>
                   <ArrowRight className="w-4 h-4" />
@@ -192,9 +199,6 @@ export default function CruizrConvoyModal({
                     <Users className="w-4 h-4 text-[#FF5722]" />
                     <h4>Convoy Pack ({riderList.length + 1})</h4>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                    🟢 Mesh Active
-                  </span>
                 </div>
 
                 {/* Current User */}
@@ -208,11 +212,11 @@ export default function CruizrConvoyModal({
                         {userProfile?.name || 'You (Host)'}
                       </span>
                       <span className="text-[10px] text-slate-500 font-medium">
-                        {userProfile?.bikeCategory || 'Sports'} • Convoy Lead
+                        {userProfile?.bikeCategory || 'Rider'} • {userProfile?.role || 'Rider'}
                       </span>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold text-[#FF5722]">LEAD</span>
+                  <span className="text-[10px] font-bold text-[#FF5722]">{userProfile?.role || 'RIDER'}</span>
                 </div>
 
                 {/* Peer Riders */}
@@ -232,7 +236,7 @@ export default function CruizrConvoyModal({
                             {peer.name || 'Convoy Member'}
                           </span>
                           <span className="text-[10px] text-slate-500 font-medium">
-                            {peer.speed != null ? `${Math.round(peer.speed)} km/h` : '0 km/h'} • {peer.battery != null ? `${peer.battery}% batt` : 'Live'}
+                            {peer.speed != null ? `${Math.round(peer.speed)} km/h` : 'Speed unavailable'}{peer.battery != null ? ` • ${peer.battery}% batt` : ''}
                           </span>
                         </div>
                       </div>

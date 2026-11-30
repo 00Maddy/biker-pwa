@@ -1,5 +1,5 @@
-import { calculateDistanceMeters } from '../utils/geo';
-import { soundPlayer } from '../utils/audioAlert';
+import { calculateDistanceMeters } from '../utils/geo.js';
+import { soundPlayer } from '../utils/audioAlert.js';
 
 // Public high-speed OSRM routing endpoint for driving/motorcycle
 const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
@@ -22,9 +22,9 @@ export class NavigationService {
   }
 
   // Calculate route between start, stops, and destination
-  async calculateRoute(startLat, startLng, destLat, destLng, stops = []) {
+  async calculateRoute(startLat, startLng, destLat, destLng, stops = [], { signal } = {}) {
     try {
-      const validStops = (stops || []).filter(s => s && s.lat && s.lng);
+      const validStops = (stops || []).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180);
       const allPoints = [
         { lat: startLat, lng: startLng },
         ...validStops,
@@ -32,7 +32,7 @@ export class NavigationService {
       ];
       const coordString = allPoints.map(p => `${p.lng},${p.lat}`).join(';');
       const url = `${OSRM_URL}/${coordString}?overview=full&geometries=geojson&steps=true`;
-      const response = await fetch(url);
+      const response = await fetch(url, { signal });
       if (!response.ok) throw new Error(`Routing HTTP error: ${response.status}`);
       const data = await response.json();
 
@@ -75,6 +75,7 @@ export class NavigationService {
       const distanceKm = (totalDistMeters / 1000).toFixed(1);
       const durationMins = Math.round(totalDurationSecs / 60);
 
+      if (signal?.aborted) throw new DOMException('Route request cancelled', 'AbortError');
       this.activeRoute = {
         coordinates,
         distanceKm,
@@ -98,7 +99,7 @@ export class NavigationService {
       this.onRouteUpdate?.(this.activeRoute);
       return this.activeRoute;
     } catch (err) {
-      console.warn('Navigation calculateRoute error:', err);
+      if (err.name !== 'AbortError') console.warn('Navigation calculateRoute error:', err);
       throw err;
     }
   }

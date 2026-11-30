@@ -1,28 +1,36 @@
-import React, { useState } from 'react';
-import { 
-  Camera, Download, Share2, Home, ArrowRight, 
-  MapPin, Clock, Gauge, TrendingUp, X, Check
-} from 'lucide-react';
+import React from 'react';
+import { Share2, Home, ArrowRight, Clock, Gauge, TrendingUp } from 'lucide-react';
 
-export default function CruizrRideCompleteModal({
+export default function BikerwalaRideCompleteModal({
   isOpen,
   destinationName = 'Destination',
   rideStats,
   onClose
 }) {
-  const [showBgDialog, setShowBgDialog] = useState(false);
-  const [selectedBg, setSelectedBg] = useState(null);
-
   if (!isOpen) return null;
 
-  const distance = rideStats?.distanceKm || '14.2';
-  const duration = rideStats?.durationStr || '00:24:18';
-  const topSpeed = rideStats?.topSpeedKmh || '94';
-  const elevation = rideStats?.elevationM || '120';
+  const distance = rideStats?.distanceKm ?? '—';
+  const duration = rideStats?.durationStr ?? '—';
+  const topSpeed = rideStats?.topSpeedKmh ?? '—';
   const todayStr = new Date().toLocaleDateString('en-US');
 
-  const handleShareInstagram = () => {
-    setShowBgDialog(true);
+  const handleShare = async () => {
+    const text = `Ride to ${destinationName}: ${distance} km, ${duration}, top speed ${topSpeed} km/h.`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Bikerwala ride summary', text });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        window.alert('Ride summary copied to clipboard.');
+      } else {
+        window.alert('Sharing is not available in this browser.');
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Unable to share ride summary:', error);
+        window.alert('Unable to share the ride summary. Please try again.');
+      }
+    }
   };
 
   return (
@@ -80,19 +88,19 @@ export default function CruizrRideCompleteModal({
         {/* Elevation & Date Footer */}
         <div className="border-t border-slate-800 pt-3 flex items-center justify-between text-xs text-slate-400 relative z-10">
           <span className="flex items-center gap-1 font-semibold">
-            📈 Elevation Gain • {elevation} m
+            Elevation gain unavailable
           </span>
           <span className="text-[11px] font-bold text-slate-500">
             {todayStr}
           </span>
         </div>
 
-        {/* CRUIZR Watermark */}
+        {/* BIKERWALA Watermark */}
         <div className="flex items-center gap-2 pt-1 relative z-10">
           <div className="w-6 h-6 rounded-lg bg-[#FF5722] flex items-center justify-center text-white text-xs font-black">
-            C
+            B
           </div>
-          <span className="text-xs font-black tracking-widest text-white">CRUIZR</span>
+          <span className="text-xs font-black tracking-widest text-white">BIKERWALA</span>
         </div>
       </div>
 
@@ -100,11 +108,11 @@ export default function CruizrRideCompleteModal({
       <div className="w-full max-w-sm space-y-3 pb-4">
         {/* Purple/Blue Gradient Button: CREATE SHAREABLE POST */}
         <button
-          onClick={handleShareInstagram}
+          onClick={handleShare}
           className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#3B82F6] hover:opacity-95 text-white text-xs font-black shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2 transition active:scale-98 tracking-wider uppercase"
         >
-          <Camera className="w-4 h-4" />
-          <span>CREATE SHAREABLE POST</span>
+          <Share2 className="w-4 h-4" />
+          <span>SHARE RIDE SUMMARY</span>
           <ArrowRight className="w-4 h-4 ml-1" />
         </button>
 
@@ -118,51 +126,6 @@ export default function CruizrRideCompleteModal({
         </button>
       </div>
 
-      {/* 4. Choose Background Dialog Matching Screenshot 14.45.22 (1) */}
-      {showBgDialog && (
-        <div className="fixed inset-0 z-[950] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-white rounded-3xl p-6 shadow-2xl space-y-4 text-slate-900">
-            <h3 className="text-base font-black text-slate-900 leading-tight">
-              Choose a Background
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Pick a photo to feature behind your ride stats for Instagram or WhatsApp Story.
-            </p>
-
-            <div className="flex items-center justify-end gap-3 pt-2 text-xs font-black text-emerald-700">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowBgDialog(false);
-                  alert('Camera accessed: Snapshot ready for Instagram Story.');
-                }}
-                className="hover:underline"
-              >
-                CAMERA
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowBgDialog(false);
-                  alert('Gallery opened: Background photo selected.');
-                }}
-                className="hover:underline"
-              >
-                GALLERY
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowBgDialog(false)}
-                className="hover:underline text-slate-500"
-              >
-                CANCEL
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

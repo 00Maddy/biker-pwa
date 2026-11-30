@@ -1,7 +1,8 @@
 import React from 'react';
 import { Zap, Eye, EyeOff, Droplets, Music, Mic, Crosshair } from 'lucide-react';
+import MapViewToggle from './MapViewToggle';
 
-export default function CruizrMapControls({
+export default function BikerwalaMapControls({
   onOpenIntercom,
   onRecenter,
   onToggleTraffic,
@@ -9,12 +10,16 @@ export default function CruizrMapControls({
   onOpenWeather,
   onOpenMediaControls,
   isIntercomConnected,
-  isMicActive
+  isMicActive,
+  discoveryMode,
+  mapMode,
+  onChangeMapMode,
+  mapLoading
 }) {
   return (
     <>
       {/* Right Circular Action Dock */}
-      <div className="absolute right-3 top-28 sm:top-24 z-[500] flex flex-col items-center gap-2.5">
+      <div className={`absolute right-3 ${discoveryMode ? 'top-44' : 'top-28 sm:top-24'} z-[500] flex flex-col items-center gap-2.5`}>
         {/* Quick Intercom Bolt */}
         <button
           onClick={onOpenIntercom}
@@ -50,6 +55,7 @@ export default function CruizrMapControls({
         >
           <Music className="w-5 h-5 text-slate-800" />
         </button>
+        <MapViewToggle mode={mapMode} onChange={onChangeMapMode} loading={mapLoading} />
       </div>
 
       {/* Floating Bottom-Right Mic Button */}

@@ -1,4 +1,4 @@
-// Default Firebase Configuration for MotoSquad
+// Default Firebase Configuration for Bikerwala
 export const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyCwRMIZMVIi5qlRAu8QGyDFv_IolDE7dxw",
   authDomain: "biker-pwa.firebaseapp.com",
@@ -11,7 +11,7 @@ export const DEFAULT_FIREBASE_CONFIG = {
 
 export function getActiveFirebaseConfig() {
   try {
-    const saved = localStorage.getItem('motosquad_firebase_config');
+    const saved = localStorage.getItem('bikerwala_firebase_config');
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed.apiKey && parsed.projectId) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cruizr-v4';
+const CACHE_NAME = 'bikerwala-v4';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon.svg'
@@ -16,7 +16,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME && key !== 'cruizr-tiles') {
+          if (key !== CACHE_NAME && key !== 'bikerwala-tiles') {
             return caches.delete(key);
           }
         })
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   // Stale-while-revalidate for map tiles
   if (url.hostname.includes('tile.openstreetmap.org')) {
     event.respondWith(
-      caches.open('cruizr-tiles').then((cache) => {
+      caches.open('bikerwala-tiles').then((cache) => {
         return cache.match(event.request).then((response) => {
           return (
             response ||

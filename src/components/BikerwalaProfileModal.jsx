@@ -1,19 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, User, Shield, Lock, Globe, Phone, Camera, 
   Trash2, Check, ChevronRight, Zap, Compass, BookOpen, Send, Disc,
   Calendar, MapPin, Edit3
 } from 'lucide-react';
 
-export default function CruizrProfileModal({
+export default function BikerwalaProfileModal({
   isOpen,
   onClose,
   userProfile,
   onSaveProfile,
   onSignOut,
-  onTestCrash
+  onTestCrash,
+  initialTab = 'profile'
 }) {
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' or 'settings'
+  const [activeTab, setActiveTab] = useState(initialTab); // 'profile' or 'settings'
 
   // Personal Details Fields (No mock data)
   const [fullName, setFullName] = useState(userProfile?.name || '');
@@ -29,41 +30,54 @@ export default function CruizrProfileModal({
 
   // Emergency SOS & Privacy
   const [emergencyPhone, setEmergencyPhone] = useState(userProfile?.emergencyContact || '');
-  const [privacy, setPrivacy] = useState(userProfile?.privacy || 'private'); // 'public' or 'private'
+  const [privacy] = useState(userProfile?.privacy || 'private'); // 'public' or 'private'
+  const [avatarError, setAvatarError] = useState('');
+  const [avatarReading, setAvatarReading] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const avatarReaderRef = useRef(null);
 
   // Settings
-  const [pushNotifications, setPushNotifications] = useState(true);
-  const [emailNotifications, setEmailNotifications] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
 
   useEffect(() => {
-    if (userProfile) {
-      if (userProfile.name != null) setFullName(userProfile.name);
-      if (userProfile.age != null) setAge(userProfile.age);
-      if (userProfile.city != null) setCity(userProfile.city);
-      if (userProfile.phone != null) setMobileNumber(userProfile.phone);
-      if (userProfile.avatar != null) setAvatarImage(userProfile.avatar);
-      if (userProfile.bikeCategory != null) setBikeCategory(userProfile.bikeCategory);
-      if (userProfile.experienceLevel != null) setExperienceLevel(userProfile.experienceLevel);
-      if (userProfile.gender != null) setGender(userProfile.gender);
-      if (userProfile.emergencyContact != null) setEmergencyPhone(userProfile.emergencyContact);
-      if (userProfile.privacy != null) setPrivacy(userProfile.privacy);
+    if (!isOpen) {
+      avatarReaderRef.current?.abort();
+      setAvatarReading(false);
     }
-  }, [userProfile]);
+    return () => avatarReaderRef.current?.abort();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleAvatarUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setAvatarImage(reader.result);
-      reader.readAsDataURL(file);
+    if (!file) return;
+    avatarReaderRef.current?.abort();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 300 * 1024) {
+      setAvatarReading(false);
+      setAvatarError('Choose a JPEG, PNG or WebP image up to 300 KB.');
+      e.target.value = '';
+      return;
     }
+    setAvatarError('');
+    setAvatarReading(true);
+    const reader = new FileReader();
+    avatarReaderRef.current = reader;
+    reader.onload = () => {
+      setAvatarImage(reader.result);
+      setAvatarReading(false);
+    };
+    reader.onerror = () => {
+      console.error('Unable to read profile photo:', reader.error);
+      setAvatarError('Unable to read this image. Please try another.');
+      setAvatarReading(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSave = (e) => {
     e?.preventDefault();
+    if (avatarReading || avatarError) return;
     const updated = {
       ...userProfile,
       name: fullName.trim() || 'Rider',
@@ -77,7 +91,10 @@ export default function CruizrProfileModal({
       emergencyContact: emergencyPhone.trim(),
       privacy
     };
-    onSaveProfile?.(updated);
+    if (!onSaveProfile(updated)) {
+      setSaveError('Unable to save your rider profile on this device. Please try again.');
+      return;
+    }
     onClose();
   };
 
@@ -102,7 +119,8 @@ export default function CruizrProfileModal({
     { id: 'Cruiser', label: 'Cruiser', icon: Compass },
     { id: 'Adventure', label: 'Adventure', icon: BookOpen },
     { id: 'Touring', label: 'Touring', icon: Send },
-    { id: 'Scooter', label: 'Scooter', icon: Disc }
+    { id: 'Scooter', label: 'Scooter', icon: Disc },
+    { id: 'Electric', label: 'Electric', icon: Zap }
   ];
 
   const experienceLevels = [
@@ -119,9 +137,11 @@ export default function CruizrProfileModal({
         className="w-full max-w-md bg-[#F4F6F9] rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header matching Cruizr screenshot */}
+        {/* Header matching Bikerwala screenshot */}
         <div className="bg-white px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <button 
+            type="button"
+            aria-label="Close profile editor"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
           >
@@ -153,7 +173,7 @@ export default function CruizrProfileModal({
         {/* Scrollable Body */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {activeTab === 'profile' ? (
-            /* Cruizr Edit Rider Profile Form matching screenshots 13.15.57 (2), 13.15.57 (1), 13.15.57 */
+            /* Bikerwala Edit Rider Profile Form matching screenshots 13.15.57 (2), 13.15.57 (1), 13.15.57 */
             <form onSubmit={handleSave} className="space-y-4">
               {/* Top Banner Graphic & Title */}
               <div className="flex flex-col items-center text-center pt-1">
@@ -182,7 +202,7 @@ export default function CruizrProfileModal({
               {/* Card 1: Avatar Card matching screenshot 13.15.57 (2) */}
               <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-col items-center">
                 <label className="relative cursor-pointer group">
-                  <div className="w-24 h-24 rounded-full border-2 border-dashed border-slate-300 p-1 flex items-center justify-center overflow-hidden bg-slate-50 group-hover:border-[#FF5722] transition">
+                  <div className="w-24 h-24 rounded-full border-2 border-dashed border-slate-300 p-1 flex items-center justify-center overflow-hidden bg-slate-50 group-hover:border-[#FF5722] group-focus-within:ring-2 group-focus-within:ring-orange-400 transition">
                     {avatarImage ? (
                       <img src={avatarImage} alt="Avatar" className="w-full h-full rounded-full object-cover" />
                     ) : (
@@ -197,11 +217,13 @@ export default function CruizrProfileModal({
                     <Camera className="w-4 h-4" />
                   </div>
 
-                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                  <input type="file" aria-label="Profile photo" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarUpload} className="sr-only" />
                 </label>
                 <span className="text-xs text-slate-500 font-medium mt-3">
                   Tap photo to update avatar
                 </span>
+                <span className="text-xs text-slate-500">JPEG, PNG or WebP up to 300 KB.</span>
+                {avatarError && <p role="alert" className="mt-2 text-xs text-red-600">{avatarError}</p>}
               </div>
 
               {/* Card 2: Personal Details matching screenshot 13.15.57 (2) */}
@@ -238,6 +260,8 @@ export default function CruizrProfileModal({
                       <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
                       <input
                         type="number"
+                        min="1"
+                        max="120"
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
                         placeholder="Age"
@@ -377,7 +401,7 @@ export default function CruizrProfileModal({
                   <h4>Safety & Emergency SOS</h4>
                 </div>
                 <p className="text-xs text-red-800 leading-relaxed">
-                  Used for 100% offline SMS emergency SOS alerts during ride incidents.
+                  If a possible crash is detected, the app may open your dialer for this number. Alerts are not guaranteed and emergency services are not contacted automatically.
                 </p>
 
                 <div>
@@ -405,7 +429,7 @@ export default function CruizrProfileModal({
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold transition flex items-center justify-center gap-1.5"
                   >
-                    <span>⚡ Test Crash Alert (30s Countdown)</span>
+                    <span>⚡ Test Crash Alert (No Alert Sent)</span>
                   </button>
                 )}
               </div>
@@ -416,11 +440,13 @@ export default function CruizrProfileModal({
                   <Lock className="w-4 h-4 text-[#FF5722]" />
                   <h4>Profile Privacy</h4>
                 </div>
+                <p className="text-xs text-slate-500">The saved preference is not enforced. Public discovery and approved-friend controls are unavailable.</p>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setPrivacy('public')}
+                    disabled
+                    aria-pressed={privacy === 'public'}
                     className={`p-3 rounded-2xl border text-left transition ${
                       privacy === 'public'
                         ? 'bg-orange-50/50 border-[#FF5722] text-slate-900'
@@ -429,12 +455,13 @@ export default function CruizrProfileModal({
                   >
                     <Globe className="w-4 h-4 mb-1 text-slate-700" />
                     <span className="text-xs font-bold block">Public Profile</span>
-                    <span className="text-[10px] text-slate-500 block leading-tight">Visible to nearby riders</span>
+                    <span className="text-[10px] text-slate-500 block leading-tight">Not available</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setPrivacy('private')}
+                    disabled
+                    aria-pressed={privacy === 'private'}
                     className={`p-3 rounded-2xl border text-left transition ${
                       privacy === 'private'
                         ? 'bg-orange-50/50 border-[#FF5722] text-slate-900'
@@ -443,12 +470,13 @@ export default function CruizrProfileModal({
                   >
                     <Lock className="w-4 h-4 mb-1 text-[#FF5722]" />
                     <span className="text-xs font-bold block text-[#FF5722]">Private Profile</span>
-                    <span className="text-[10px] text-slate-500 block leading-tight">Only approved friends</span>
+                    <span className="text-[10px] text-slate-500 block leading-tight">Not enforced</span>
                   </button>
                 </div>
               </div>
 
               {/* Action Buttons matching screenshot 13.15.57 */}
+              {saveError && <p role="alert" className="text-xs text-red-600">{saveError}</p>}
               <div className="flex items-center gap-3 pt-1">
                 <button
                   type="button"
@@ -460,25 +488,25 @@ export default function CruizrProfileModal({
 
                 <button
                   type="submit"
-                  className="flex-[2] py-3.5 rounded-2xl bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-bold shadow-md shadow-[#FF5722]/30 flex items-center justify-center gap-1.5 transition active:scale-98"
+                  disabled={avatarReading || Boolean(avatarError)}
+                  className="flex-[2] py-3.5 rounded-2xl bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-bold shadow-md shadow-[#FF5722]/30 flex items-center justify-center gap-1.5 transition active:scale-98 disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
                   <span>Save Profile</span>
                 </button>
               </div>
 
-              {/* Delete Account matching screenshot 13.15.57 */}
+              {/* Sign out */}
               <button
                 type="button"
                 onClick={onSignOut}
                 className="w-full py-3 rounded-2xl bg-[#FFF5F5] border border-red-200 text-red-600 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-red-100 transition"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Account</span>
+                <span>Sign Out</span>
               </button>
             </form>
           ) : (
-            /* Cruizr App Settings matching screenshot 13.15.56 */
+            /* Bikerwala App Settings matching screenshot 13.15.56 */
             <div className="space-y-4">
               {/* Preferences */}
               <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
@@ -492,6 +520,7 @@ export default function CruizrProfileModal({
                     type="checkbox"
                     checked={false}
                     readOnly
+                    disabled
                     className="w-5 h-5 accent-[#FF5722]"
                   />
                 </div>
@@ -510,13 +539,15 @@ export default function CruizrProfileModal({
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                   NOTIFICATIONS
                 </span>
+                <p className="text-xs text-slate-500">Push and email notifications are not connected.</p>
 
                 <div className="flex items-center justify-between py-1">
                   <span className="text-xs font-semibold text-slate-800">Push Notifications</span>
                   <input
                     type="checkbox"
-                    checked={pushNotifications}
-                    onChange={(e) => setPushNotifications(e.target.checked)}
+                    checked={false}
+                    readOnly
+                    disabled
                     className="w-5 h-5 accent-[#FF5722]"
                   />
                 </div>
@@ -525,8 +556,9 @@ export default function CruizrProfileModal({
                   <span className="text-xs font-semibold text-slate-800">Email Notifications</span>
                   <input
                     type="checkbox"
-                    checked={emailNotifications}
-                    onChange={(e) => setEmailNotifications(e.target.checked)}
+                    checked={false}
+                    readOnly
+                    disabled
                     className="w-5 h-5 accent-[#FF5722]"
                   />
                 </div>
@@ -553,7 +585,7 @@ export default function CruizrProfileModal({
                 </button>
               </div>
 
-              {/* About Cruizr */}
+              {/* About Bikerwala */}
               <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                   ABOUT

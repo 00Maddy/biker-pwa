@@ -69,8 +69,9 @@ const CURATED_RIDER_DESTINATIONS = [
   { name: 'Delhi NCR (India Gate & CP)', area: 'Delhi', lat: 28.6139, lng: 77.2090, category: 'city', icon: MapPin }
 ];
 
-export default function CruizrDestinationPicker({
+export default function BikerwalaDestinationPicker({
   isOpen,
+  isHidden = false,
   onClose,
   myLocation,
   currentLocationName = 'Current Location',
@@ -461,7 +462,7 @@ export default function CruizrDestinationPicker({
   );
 
   return (
-    <div className="absolute inset-0 z-[650] pointer-events-none flex flex-col justify-between p-3 select-none animate-in fade-in duration-150">
+    <div hidden={isHidden} style={{ display: isHidden ? 'none' : undefined }} className="absolute inset-0 z-[650] pointer-events-none flex flex-col justify-between p-3 select-none animate-in fade-in duration-150">
       {/* Top Floating Controls matching screenshot 13.15.55 (1) */}
       <div className="w-full max-w-md mx-auto flex flex-col space-y-2 pointer-events-auto">
         {/* Row 1: Back Button (Left) & Recenter Button (Right) */}

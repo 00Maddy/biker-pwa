@@ -1,5 +1,5 @@
 {
-  "name": "biker-pwa",
+  "name": "bikerwala",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -13,6 +13,7 @@
     "firebase": "^13.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.81.0",
+    "maplibre-gl": "^6.20.0",
     "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

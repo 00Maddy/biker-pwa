@@ -19,14 +19,7 @@ class FirebaseAuthService {
     this.currentUser = null;
     this.listeners = new Set();
     this.isConfigured = false;
-
-    // Load cached user profile if any for instant offline render
-    try {
-      const cached = localStorage.getItem('motosquad_auth_user');
-      if (cached) {
-        this.currentUser = JSON.parse(cached);
-      }
-    } catch (e) {}
+    this.authStateResolved = false;
 
     this.initAuth();
   }
@@ -45,7 +38,7 @@ class FirebaseAuthService {
         this.db = getFirestore(app);
         this.isConfigured = true;
 
-        onAuthStateChanged(this.auth, async (user) => {
+        onAuthStateChanged(this.auth, (user) => {
           if (user) {
             const userData = {
               uid: user.uid,
@@ -56,14 +49,14 @@ class FirebaseAuthService {
               providerId: user.providerData?.[0]?.providerId || 'password'
             };
             this.currentUser = userData;
-            localStorage.setItem('motosquad_auth_user', JSON.stringify(userData));
+            localStorage.setItem('bikerwala_auth_user', JSON.stringify(userData));
 
-            // Sync user to Firestore
-            await this.syncUserProfileToCloud(userData);
+            void this.syncUserProfileToCloud(userData);
           } else {
             this.currentUser = null;
-            localStorage.removeItem('motosquad_auth_user');
+            localStorage.removeItem('bikerwala_auth_user');
           }
+          this.authStateResolved = true;
           this.notifyListeners();
         });
       }
@@ -75,7 +68,9 @@ class FirebaseAuthService {
   // Subscribe to auth state changes
   onAuthChange(callback) {
     this.listeners.add(callback);
-    callback(this.currentUser);
+    if (!this.isConfigured || this.authStateResolved) {
+      callback(this.currentUser);
+    }
     return () => this.listeners.delete(callback);
   }
 
@@ -146,8 +141,8 @@ class FirebaseAuthService {
         providerId: 'google.com'
       };
       this.currentUser = userData;
-      localStorage.setItem('motosquad_auth_user', JSON.stringify(userData));
-      localStorage.setItem('motosquad_name', userData.displayName);
+      localStorage.setItem('bikerwala_auth_user', JSON.stringify(userData));
+      localStorage.setItem('bikerwala_name', userData.displayName);
       await this.syncUserProfileToCloud(userData);
       this.notifyListeners();
       return userData;
@@ -175,8 +170,8 @@ class FirebaseAuthService {
         providerId: 'password'
       };
       this.currentUser = userData;
-      localStorage.setItem('motosquad_auth_user', JSON.stringify(userData));
-      localStorage.setItem('motosquad_name', userData.displayName);
+      localStorage.setItem('bikerwala_auth_user', JSON.stringify(userData));
+      localStorage.setItem('bikerwala_name', userData.displayName);
       this.notifyListeners();
       return userData;
     } catch (error) {
@@ -206,8 +201,8 @@ class FirebaseAuthService {
         providerId: 'password'
       };
       this.currentUser = userData;
-      localStorage.setItem('motosquad_auth_user', JSON.stringify(userData));
-      localStorage.setItem('motosquad_name', userData.displayName);
+      localStorage.setItem('bikerwala_auth_user', JSON.stringify(userData));
+      localStorage.setItem('bikerwala_name', userData.displayName);
       await this.syncUserProfileToCloud(userData);
       this.notifyListeners();
       return userData;
@@ -218,7 +213,7 @@ class FirebaseAuthService {
   }
 
   // Instant Demo Rider Sign-In (Zero Firebase Config Required)
-  signInAsDemoUser(displayName = 'Captain Rider', email = 'captain@motosquad.app') {
+  signInAsDemoUser(displayName = 'Captain Rider', email = 'captain@bikerwala.app') {
     const userData = {
       uid: 'demo-' + Math.random().toString(36).substring(2, 9),
       displayName: displayName,
@@ -227,8 +222,8 @@ class FirebaseAuthService {
       providerId: 'demo'
     };
     this.currentUser = userData;
-    localStorage.setItem('motosquad_auth_user', JSON.stringify(userData));
-    localStorage.setItem('motosquad_name', userData.displayName);
+    localStorage.setItem('bikerwala_auth_user', JSON.stringify(userData));
+    localStorage.setItem('bikerwala_name', userData.displayName);
     this.notifyListeners();
     return userData;
   }
@@ -240,14 +235,10 @@ class FirebaseAuthService {
 
   async signOutUser() {
     if (this.auth) {
-      try {
-        await signOut(this.auth);
-      } catch (e) {
-        console.warn('Sign out warning:', e);
-      }
+      await signOut(this.auth);
     }
     this.currentUser = null;
-    localStorage.removeItem('motosquad_auth_user');
+    localStorage.removeItem('bikerwala_auth_user');
     this.notifyListeners();
   }
 }

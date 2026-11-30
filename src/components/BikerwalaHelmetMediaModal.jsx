@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, Music, Volume2, Mic, Wind, Sparkles, Play, Check } from 'lucide-react';
 import { soundPlayer } from '../utils/audioAlert';
 
-export default function CruizrHelmetMediaModal({
+export default function BikerwalaHelmetMediaModal({
   isOpen,
   onClose,
   isPttMode,

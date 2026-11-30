@@ -1,5 +1,5 @@
-import { calculateDistanceMeters } from './geo';
-import { exportToGPX, downloadGPXFile } from './gpxParser';
+import { calculateDistanceMeters } from './geo.js';
+import { exportToGPX, downloadGPXFile } from './gpxParser.js';
 
 // Tracks ride statistics and breadcrumbs for the day's trip
 export class TripLogger {
@@ -7,6 +7,7 @@ export class TripLogger {
     this.breadcrumbs = [];
     this.totalDistanceMeters = 0;
     this.maxSpeedKmh = 0;
+    this.hasSpeedMeasurement = false;
     this.startTime = null;
     this.movingTimeSeconds = 0;
     this.lastPositionTime = null;
@@ -17,11 +18,12 @@ export class TripLogger {
 
   loadSavedTrip() {
     try {
-      const saved = localStorage.getItem('motosquad_trip_active');
+      const saved = localStorage.getItem('bikerwala_trip_active');
       if (saved) {
         const data = JSON.parse(saved);
         this.totalDistanceMeters = data.totalDistanceMeters || 0;
         this.maxSpeedKmh = data.maxSpeedKmh || 0;
+        this.hasSpeedMeasurement = data.hasSpeedMeasurement ?? (data.maxSpeedKmh > 0);
         this.startTime = data.startTime || Date.now();
         this.movingTimeSeconds = data.movingTimeSeconds || 0;
         this.breadcrumbs = data.breadcrumbs || [];
@@ -36,11 +38,17 @@ export class TripLogger {
     this.breadcrumbs = [];
     this.totalDistanceMeters = 0;
     this.maxSpeedKmh = 0;
+    this.hasSpeedMeasurement = false;
     this.startTime = Date.now();
     this.movingTimeSeconds = 0;
     this.lastPositionTime = Date.now();
     this.isRecording = true;
     this.save();
+  }
+
+  stopTrip() {
+    this.isRecording = false;
+    localStorage.removeItem('bikerwala_trip_active');
   }
 
   recordPosition(lat, lng, speedKmh, elevation) {
@@ -63,8 +71,9 @@ export class TripLogger {
       this.startTime = now;
     }
 
-    if (speedKmh > this.maxSpeedKmh) {
-      this.maxSpeedKmh = speedKmh;
+    if (speedKmh != null && Number.isFinite(speedKmh) && speedKmh >= 0) {
+      this.hasSpeedMeasurement = true;
+      if (speedKmh > this.maxSpeedKmh) this.maxSpeedKmh = speedKmh;
     }
 
     this.breadcrumbs.push({
@@ -84,10 +93,11 @@ export class TripLogger {
   save() {
     try {
       localStorage.setItem(
-        'motosquad_trip_active',
+        'bikerwala_trip_active',
         JSON.stringify({
           totalDistanceMeters: this.totalDistanceMeters,
           maxSpeedKmh: this.maxSpeedKmh,
+          hasSpeedMeasurement: this.hasSpeedMeasurement,
           startTime: this.startTime,
           movingTimeSeconds: this.movingTimeSeconds,
           breadcrumbs: this.breadcrumbs
@@ -107,6 +117,7 @@ export class TripLogger {
     return {
       distanceKm,
       maxSpeedKmh: this.maxSpeedKmh,
+      hasSpeedMeasurement: this.hasSpeedMeasurement,
       avgSpeedKmh: avgSpeed,
       elapsedSeconds,
       movingTimeSeconds: Math.floor(this.movingTimeSeconds),
@@ -114,7 +125,7 @@ export class TripLogger {
     };
   }
 
-  exportGPX(name = 'CRUIZR Ride') {
+  exportGPX(name = 'BIKERWALA Ride') {
     if (this.breadcrumbs.length === 0) return null;
     const gpxText = exportToGPX(name, this.breadcrumbs);
     downloadGPXFile(`Ride_${new Date().toISOString().slice(0, 10)}.gpx`, gpxText);
@@ -125,6 +136,7 @@ export class TripLogger {
     this.breadcrumbs = [];
     this.totalDistanceMeters = 0;
     this.maxSpeedKmh = 0;
+    this.hasSpeedMeasurement = false;
     this.startTime = Date.now();
     this.movingTimeSeconds = 0;
     this.save();

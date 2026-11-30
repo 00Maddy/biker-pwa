@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Mic, ArrowRight, Headphones, Volume2, Radio, Check, Copy } from 'lucide-react';
 
-export default function CruizrQuickIntercomModal({
+export default function BikerwalaQuickIntercomModal({
   isOpen,
   onClose,
   intercomCode,
@@ -116,7 +116,7 @@ export default function CruizrQuickIntercomModal({
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Your Channel Code</span>
                 <span className="text-lg font-black font-mono tracking-wider text-[#FF5722]">
-                  {intercomCode || 'CRZ-88'}
+                  {intercomCode || 'BW-88'}
                 </span>
               </div>
               <button
@@ -133,7 +133,7 @@ export default function CruizrQuickIntercomModal({
             <div className="relative">
               <input
                 type="text"
-                placeholder="e.g. CRZ-88"
+                placeholder="e.g. BW-88"
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-[#FF5722] focus:bg-white transition"
@@ -171,10 +171,10 @@ export default function CruizrQuickIntercomModal({
                 setIntercomCode(inputCode.trim().toUpperCase());
                 onConnectIntercom(inputCode.trim().toUpperCase());
               } else {
-                onConnectIntercom(intercomCode || 'CRZ-88');
+                onConnectIntercom(intercomCode || 'BW-88');
               }
             }}
-            className="w-full cruizr-button-primary py-3.5 text-sm font-bold flex items-center justify-center gap-2"
+            className="w-full bikerwala-button-primary py-3.5 text-sm font-bold flex items-center justify-center gap-2"
           >
             <span>⚡</span>
             <span>Start talking</span>
